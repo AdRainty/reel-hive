@@ -43,14 +43,16 @@ type MediaListResponse struct {
 
 // ScanTask 媒体扫描任务
 type ScanTask struct {
-	ID        uint      `gorm:"primaryKey" json:"id"`
-	Path      string    `gorm:"size:1024;not null" json:"path"`
-	Status    string    `gorm:"size:32;default:running" json:"status"` // running, completed, failed
-	Total     int       `json:"total"`                                 // 扫描文件总数
-	Processed int       `json:"processed"`                             // 已处理数
-	Error     string    `gorm:"type:text" json:"error"`
-	StartedAt time.Time `json:"started_at"`
-	FinishedAt *time.Time `json:"finished_at"`
+	ID         uint         `gorm:"primaryKey" json:"id"`
+	Path       string       `gorm:"size:1024;not null" json:"path"`
+	Status     string       `gorm:"size:32;default:running" json:"status"`   // running, completed, failed
+	Total      int          `json:"total"`                                   // 扫描文件总数
+	Processed  int          `json:"processed"`                               // 已处理数
+	Error      string       `gorm:"type:text" json:"error"`
+	StartedAt  time.Time    `json:"started_at"`
+	FinishedAt *time.Time   `json:"finished_at"`
+	CreatedAt  time.Time    `json:"created_at"`
+	UpdatedAt  time.Time    `json:"updated_at"`
 }
 
 // TableName 指定表名
