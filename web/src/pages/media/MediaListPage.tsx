@@ -47,6 +47,7 @@ export default function MediaListPage() {
 
   // 根据当前路由路径自动确定类型
   const pathToType: Record<string, string> = {
+    '/media': '',
     '/movies': 'movie',
     '/shows': 'show',
     '/music': 'music',

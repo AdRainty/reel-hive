@@ -35,6 +35,10 @@ const router = createBrowserRouter([
         element: <HomePage />,
       },
       {
+        path: 'media',
+        element: <MediaListPage />,
+      },
+      {
         path: 'movies',
         element: <MediaListPage />,
       },
