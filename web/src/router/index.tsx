@@ -3,6 +3,8 @@ import { RouterProvider as _RouterProvider } from 'react-router-dom'
 import Layout from '../components/Layout'
 import HomePage from '../pages/Home'
 import LoginPage from '../pages/auth/LoginPage'
+import MediaListPage from '../pages/media/MediaListPage'
+import MediaDetailPage from '../pages/media/MediaDetailPage'
 
 // 检查是否已登录的路由守卫
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -30,6 +32,26 @@ const router = createBrowserRouter([
       {
         index: true,
         element: <HomePage />,
+      },
+      {
+        path: 'movies',
+        element: <MediaListPage />,
+      },
+      {
+        path: 'shows',
+        element: <MediaListPage />,
+      },
+      {
+        path: 'music',
+        element: <MediaListPage />,
+      },
+      {
+        path: 'photos',
+        element: <MediaListPage />,
+      },
+      {
+        path: 'media/:id',
+        element: <MediaDetailPage />,
       },
     ],
   },

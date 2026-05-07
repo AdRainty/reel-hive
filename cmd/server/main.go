@@ -39,6 +39,8 @@ func main() {
 	// 初始化服务
 	authService := service.NewAuthService(database.DB, cfg)
 	authHandler := handler.NewAuthHandler(authService)
+	mediaService := service.NewMediaService(database.DB)
+	mediaHandler := handler.NewMediaHandler(mediaService)
 
 	// 公开路由（无需认证）
 	public := r.Group("/api/v1")
@@ -59,6 +61,12 @@ func main() {
 				"username": c.GetString("username"),
 			})
 		})
+
+		// 媒体相关路由
+		protected.GET("/media", mediaHandler.List)
+		protected.GET("/media/:id", mediaHandler.GetDetail)
+		protected.DELETE("/media/:id", mediaHandler.Delete)
+		protected.GET("/media/stats", mediaHandler.Stats)
 	}
 
 	// 健康检查

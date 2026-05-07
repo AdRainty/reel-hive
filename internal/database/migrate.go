@@ -13,6 +13,8 @@ func AutoMigrate() error {
 	err := DB.AutoMigrate(
 		&model.User{},
 		&model.Settings{},
+		&model.Media{},
+		&model.ScanTask{},
 	)
 	if err != nil {
 		return err
