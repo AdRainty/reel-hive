@@ -50,3 +50,30 @@ func (h *AuthHandler) Login(c *gin.Context) {
 
 	c.JSON(http.StatusOK, result)
 }
+
+// InitStatus 返回系统初始化状态
+func (h *AuthHandler) InitStatus(c *gin.Context) {
+	result, err := h.authService.GetInitStatus()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "查询初始化状态失败"})
+		return
+	}
+	c.JSON(http.StatusOK, result)
+}
+
+// InitAdmin 初始化管理员账户
+func (h *AuthHandler) InitAdmin(c *gin.Context) {
+	var req service.InitAdminInput
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	result, err := h.authService.InitAdmin(req)
+	if err != nil {
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusCreated, result)
+}

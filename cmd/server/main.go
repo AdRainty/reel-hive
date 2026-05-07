@@ -45,6 +45,8 @@ func main() {
 	{
 		public.POST("/auth/register", authHandler.Register)
 		public.POST("/auth/login", authHandler.Login)
+		public.GET("/auth/init-status", authHandler.InitStatus)
+		public.POST("/auth/init", authHandler.InitAdmin)
 	}
 
 	// 需要认证的路由

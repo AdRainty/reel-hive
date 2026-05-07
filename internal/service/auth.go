@@ -116,3 +116,49 @@ func (s *AuthService) generateToken(user *model.User) (*TokenOutput, error) {
 		User:      user,
 	}, nil
 }
+
+// InitStatusOutput 系统初始化状态
+type InitStatusOutput struct {
+	IsInitialized bool `json:"is_initialized"`
+}
+
+// GetInitStatus 检查系统是否已初始化（是否存在管理员账户）
+func (s *AuthService) GetInitStatus() (*InitStatusOutput, error) {
+	var count int64
+	s.db.Model(&model.User{}).Where("role = ?", "admin").Count(&count)
+	return &InitStatusOutput{IsInitialized: count > 0}, nil
+}
+
+// InitAdminInput 初始化管理员输入
+type InitAdminInput struct {
+	Username string `json:"username" binding:"required,min=3,max=32"`
+	Password string `json:"password" binding:"required,min=6,max=64"`
+}
+
+// InitAdmin 初始化管理员账户（仅在系统未初始化时可用）
+func (s *AuthService) InitAdmin(in InitAdminInput) (*TokenOutput, error) {
+	// 检查是否已经初始化
+	var count int64
+	s.db.Model(&model.User{}).Where("role = ?", "admin").Count(&count)
+	if count > 0 {
+		return nil, errors.New("系统已初始化，无法重复创建管理员")
+	}
+
+	// 密码加密
+	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(in.Password), bcrypt.DefaultCost)
+	if err != nil {
+		return nil, errors.New("密码加密失败")
+	}
+
+	user := &model.User{
+		Username: in.Username,
+		Password: string(hashedPassword),
+		Role:     "admin",
+	}
+
+	if err := s.db.Create(user).Error; err != nil {
+		return nil, errors.New("创建管理员失败")
+	}
+
+	return s.generateToken(user)
+}
