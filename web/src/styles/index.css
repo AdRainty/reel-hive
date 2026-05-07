@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+/* ReelHive 自定义主题变量 */
+@theme {
+  /* 主色调 */
+  --color-primary-500: #6366f1;
+  --color-primary-600: #4f46e5;
+
+  /* 亮色主题 */
+  --color-bg-base: #ffffff;
+  --color-bg-surface: #ffffff;
+  --color-bg-hover: #f3f4f6;
+  --color-text-primary: #111827;
+  --color-text-secondary: #6b7280;
+  --color-border-color: #e5e7eb;
+}
+
+/* 暗色主题 */
+.dark {
+  --color-bg-base: #0f172a;
+  --color-bg-surface: #1e293b;
+  --color-bg-hover: #334155;
+  --color-text-primary: #f1f5f9;
+  --color-text-secondary: #94a3b8;
+  --color-border-color: #334155;
+}
+
+/* 基础样式重置 */
+html {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--color-bg-base);
+  color: var(--color-text-primary);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
