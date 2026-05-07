@@ -1,13 +1,17 @@
 import { NavLink } from 'react-router-dom'
 
-// 导航菜单项
-const navItems = [
+// 内容导航菜单
+const contentNav = [
   { label: '首页', icon: 'home', path: '/' },
   { label: '媒体库', icon: 'library', path: '/media' },
   { label: '电影', icon: 'movie', path: '/movies' },
   { label: '剧集', icon: 'tv', path: '/shows' },
   { label: '音乐', icon: 'music', path: '/music' },
   { label: '照片', icon: 'photo', path: '/photos' },
+]
+
+// 后台管理菜单
+const adminNav = [
   { label: '设置', icon: 'settings', path: '/settings' },
 ]
 
@@ -53,27 +57,37 @@ const iconMap: Record<string, React.ReactNode> = {
 
 // 侧边栏导航
 export default function Sidebar() {
+  const renderItems = (items: typeof contentNav) =>
+    items.map((item) => (
+      <li key={item.path}>
+        <NavLink
+          to={item.path}
+          className={({ isActive }) =>
+            `flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors ${
+              isActive
+                ? 'bg-primary-500/10 text-primary-500'
+                : 'text-text-secondary hover:bg-bg-hover hover:text-text-primary'
+            }`
+          }
+        >
+          {iconMap[item.icon]}
+          <span className="text-sm font-medium">{item.label}</span>
+        </NavLink>
+      </li>
+    ))
+
   return (
     <aside className="fixed left-0 top-16 bottom-0 w-64 bg-bg-surface border-r border-border-color overflow-y-auto">
       <nav className="p-3">
+        {/* 内容导航 */}
         <ul className="space-y-1">
-          {navItems.map((item) => (
-            <li key={item.path}>
-              <NavLink
-                to={item.path}
-                className={({ isActive }) =>
-                  `flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors ${
-                    isActive
-                      ? 'bg-primary-500/10 text-primary-500'
-                      : 'text-text-secondary hover:bg-bg-hover hover:text-text-primary'
-                  }`
-                }
-              >
-                {iconMap[item.icon]}
-                <span className="text-sm font-medium">{item.label}</span>
-              </NavLink>
-            </li>
-          ))}
+          {renderItems(contentNav)}
+        </ul>
+        {/* 分隔线 */}
+        <div className="my-3 border-t border-border-color" />
+        {/* 后台管理 */}
+        <ul className="space-y-1">
+          {renderItems(adminNav)}
         </ul>
       </nav>
     </aside>

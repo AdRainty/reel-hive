@@ -36,7 +36,7 @@ func (s *MediaService) List(q ListQuery) (*model.MediaListResponse, error) {
 		q.PageSize = 100
 	}
 
-	query := s.db.Model(&model.Media{}).Where("status = ?", "matched")
+	query := s.db.Model(&model.Media{})
 
 	if q.Type != "" {
 		query = query.Where("type = ?", q.Type)
@@ -101,7 +101,6 @@ func (s *MediaService) CountByType() (map[string]int64, error) {
 	var results []Result
 	if err := s.db.Model(&model.Media{}).
 		Select("type, count(*) as count").
-		Where("status = ?", "matched").
 		Group("type").
 		Find(&results).Error; err != nil {
 		return nil, err
