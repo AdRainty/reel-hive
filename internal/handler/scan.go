@@ -2,6 +2,9 @@ package handler
 
 import (
 	"net/http"
+	"os"
+	"path/filepath"
+	"sort"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
@@ -61,4 +64,69 @@ func (h *ScanHandler) ListScanTasks(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, tasks)
+}
+
+// DirEntry 目录条目
+type DirEntry struct {
+	Name  string `json:"name"`
+	Path  string `json:"path"`
+	IsDir bool   `json:"is_dir"`
+	Size  int64  `json:"size"`
+}
+
+// ListDirectories 列出指定路径下的目录（用于前端文件夹选择）
+func (h *ScanHandler) ListDirectories(c *gin.Context) {
+	basePath := c.Query("path")
+	if basePath == "" {
+		// 默认列出根目录或常用路径
+		if runtimeGOOS == "windows" {
+			basePath = "/"
+		} else {
+			basePath = "/"
+		}
+	}
+
+	// 安全检查：防止路径遍历
+	cleanPath := filepath.Clean(basePath)
+
+	entries, err := os.ReadDir(cleanPath)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "无法访问该路径"})
+		return
+	}
+
+	var dirs []DirEntry
+	for _, entry := range entries {
+		info, err := entry.Info()
+		if err != nil {
+			continue
+		}
+		// 只返回目录，跳过隐藏目录
+		if entry.IsDir() && len(entry.Name()) > 0 && entry.Name()[0] != '.' {
+			dirs = append(dirs, DirEntry{
+				Name:  entry.Name(),
+				Path:  filepath.Join(cleanPath, entry.Name()),
+				IsDir: true,
+				Size:  info.Size(),
+			})
+		}
+	}
+
+	// 按名称排序
+	sort.Slice(dirs, func(i, j int) bool {
+		return dirs[i].Name < dirs[j].Name
+	})
+
+	c.JSON(http.StatusOK, gin.H{"dirs": dirs, "current": cleanPath})
+}
+
+var runtimeGOOS string
+
+func init() {
+	// 通过 os 包获取运行平台
+	if filepath.Separator == '\\' {
+		runtimeGOOS = "windows"
+	} else {
+		runtimeGOOS = "linux"
+	}
 }

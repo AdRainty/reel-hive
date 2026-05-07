@@ -74,6 +74,7 @@ func main() {
 		protected.POST("/scan", scanHandler.StartScan)
 		protected.GET("/scan/tasks", scanHandler.ListScanTasks)
 		protected.GET("/scan/tasks/:id", scanHandler.GetScanTask)
+		protected.GET("/scan/dirs", scanHandler.ListDirectories)
 	}
 
 	// 健康检查
