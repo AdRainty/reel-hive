@@ -19,14 +19,13 @@ func NewMediaService(db *gorm.DB) *MediaService {
 
 // ListQuery 媒体列表查询参数
 type ListQuery struct {
-	Type     string `form:"type"`     // 按类型过滤
-	Page     int    `form:"page"`     // 页码，从 1 开始
-	PageSize int    `form:"page_size"` // 每页数量
+	Type     string `form:"type"`
+	Page     int    `form:"page"`
+	PageSize int    `form:"page_size"`
 }
 
 // List 分页获取媒体列表
 func (s *MediaService) List(q ListQuery) (*model.MediaListResponse, error) {
-	// 默认分页参数
 	if q.Page <= 0 {
 		q.Page = 1
 	}
@@ -34,24 +33,20 @@ func (s *MediaService) List(q ListQuery) (*model.MediaListResponse, error) {
 		q.PageSize = 20
 	}
 	if q.PageSize > 100 {
-		q.PageSize = 100 // 限制最大页大小
+		q.PageSize = 100
 	}
 
-	// 构建查询
 	query := s.db.Model(&model.Media{}).Where("status = ?", "matched")
 
-	// 按类型过滤
 	if q.Type != "" {
 		query = query.Where("type = ?", q.Type)
 	}
 
-	// 获取总数
 	var total int64
 	if err := query.Count(&total).Error; err != nil {
 		return nil, err
 	}
 
-	// 分页查询
 	var items []*model.Media
 	offset := (q.Page - 1) * q.PageSize
 	if err := query.Order("created_at DESC").Offset(offset).Limit(q.PageSize).Find(&items).Error; err != nil {

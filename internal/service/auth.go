@@ -17,11 +17,11 @@ type AuthService struct {
 	secret string
 }
 
-// NewAuthService 创建认证服务实例
+// NewAuthService 创建认证服务
 func NewAuthService(db *gorm.DB, cfg *config.Config) *AuthService {
 	return &AuthService{
 		db:     db,
-		secret: cfg.Server.Mode + "-reelhive-secret-key", // 生产环境应使用独立配置
+		secret: cfg.Server.Mode + "-reelhive-secret-key",
 	}
 }
 
@@ -40,14 +40,13 @@ type LoginInput struct {
 
 // TokenOutput 登录/注册返回的 Token
 type TokenOutput struct {
-	Token     string    `json:"token"`
-	ExpiresAt time.Time `json:"expires_at"`
+	Token     string      `json:"token"`
+	ExpiresAt time.Time   `json:"expires_at"`
 	User      *model.User `json:"user"`
 }
 
 // Register 用户注册
 func (s *AuthService) Register(in RegisterInput) (*TokenOutput, error) {
-	// 检查用户名是否已存在
 	var count int64
 	s.db.Model(&model.User{}).Where("username = ?", in.Username).Count(&count)
 	if count > 0 {
@@ -71,7 +70,6 @@ func (s *AuthService) Register(in RegisterInput) (*TokenOutput, error) {
 		return nil, errors.New("创建用户失败")
 	}
 
-	// 生成 JWT
 	return s.generateToken(user)
 }
 
@@ -122,7 +120,7 @@ type InitStatusOutput struct {
 	IsInitialized bool `json:"is_initialized"`
 }
 
-// GetInitStatus 检查系统是否已初始化（是否存在管理员账户）
+// GetInitStatus 检查系统是否已初始化
 func (s *AuthService) GetInitStatus() (*InitStatusOutput, error) {
 	var count int64
 	s.db.Model(&model.User{}).Where("role = ?", "admin").Count(&count)
@@ -135,9 +133,8 @@ type InitAdminInput struct {
 	Password string `json:"password" binding:"required,min=6,max=64"`
 }
 
-// InitAdmin 初始化管理员账户（仅在系统未初始化时可用）
+// InitAdmin 初始化管理员账户
 func (s *AuthService) InitAdmin(in InitAdminInput) (*TokenOutput, error) {
-	// 检查是否已经初始化
 	var count int64
 	s.db.Model(&model.User{}).Where("role = ?", "admin").Count(&count)
 	if count > 0 {

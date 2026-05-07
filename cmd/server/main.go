@@ -22,7 +22,7 @@ func main() {
 		log.Fatalf("failed to load config: %v", err)
 	}
 
-	// 初始化数据库
+	// 初始化数据库连接
 	if err := database.Init(&cfg.Database); err != nil {
 		log.Fatalf("failed to init database: %v", err)
 	}
@@ -32,15 +32,15 @@ func main() {
 		log.Fatalf("failed to migrate database: %v", err)
 	}
 
-	// 设置 Gin 模式
-	gin.SetMode(cfg.Server.Mode)
-	r := gin.Default()
-
 	// 初始化服务
 	authService := service.NewAuthService(database.DB, cfg)
 	authHandler := handler.NewAuthHandler(authService)
 	mediaService := service.NewMediaService(database.DB)
 	mediaHandler := handler.NewMediaHandler(mediaService)
+
+	// 设置 Gin 模式
+	gin.SetMode(cfg.Server.Mode)
+	r := gin.Default()
 
 	// 公开路由（无需认证）
 	public := r.Group("/api/v1")
