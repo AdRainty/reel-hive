@@ -52,12 +52,12 @@ func Load() (*Config, error) {
 			Mode: "debug",
 		},
 		Database: DatabaseConfig{
-			Host:    "localhost",
-			Port:    5432,
-			User:    "reelhive",
+			Host:     "localhost",
+			Port:     5432,
+			User:     "reelhive",
 			Password: "reelhive",
-			DBName:  "reelhive",
-			SSLMode: "disable",
+			DBName:   "reelhive",
+			SSLMode:  "disable",
 		},
 		Media: MediaConfig{
 			StoragePath: "./data/media",

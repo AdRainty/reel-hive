@@ -4,8 +4,6 @@
 *.dll
 *.so
 *.dylib
-/movie-syncer
-/movie-syncer.exe
 
 # Test binary
 *.test

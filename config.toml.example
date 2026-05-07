@@ -1,0 +1,15 @@
+[server]
+port = 8080
+mode = "debug"
+
+[database]
+host = "localhost"
+port = 5432
+user = "reelhive"
+password = "reelhive"
+dbname = "reelhive"
+sslmode = "disable"
+
+[media]
+storage_path = "./data/media"
+cache_path = "./data/cache"

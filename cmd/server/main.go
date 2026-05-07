@@ -1,12 +1,18 @@
 package main
 
 import (
+	"fmt"
 	"log"
 	"os"
 	"os/signal"
 	"syscall"
 
+	"github.com/gin-gonic/gin"
 	"github.com/reelhive/reelhive/internal/config"
+	"github.com/reelhive/reelhive/internal/database"
+	"github.com/reelhive/reelhive/internal/handler"
+	"github.com/reelhive/reelhive/internal/middleware"
+	"github.com/reelhive/reelhive/internal/service"
 )
 
 func main() {
@@ -16,7 +22,56 @@ func main() {
 		log.Fatalf("failed to load config: %v", err)
 	}
 
+	// 初始化数据库
+	if err := database.Init(&cfg.Database); err != nil {
+		log.Fatalf("failed to init database: %v", err)
+	}
+
+	// 执行数据库迁移
+	if err := database.AutoMigrate(); err != nil {
+		log.Fatalf("failed to migrate database: %v", err)
+	}
+
+	// 设置 Gin 模式
+	gin.SetMode(cfg.Server.Mode)
+	r := gin.Default()
+
+	// 初始化服务
+	authService := service.NewAuthService(database.DB, cfg)
+	authHandler := handler.NewAuthHandler(authService)
+
+	// 公开路由（无需认证）
+	public := r.Group("/api/v1")
+	{
+		public.POST("/auth/register", authHandler.Register)
+		public.POST("/auth/login", authHandler.Login)
+	}
+
+	// 需要认证的路由
+	protected := r.Group("/api/v1")
+	protected.Use(middleware.JWTAuth(cfg))
+	{
+		protected.GET("/user/me", func(c *gin.Context) {
+			c.JSON(200, gin.H{
+				"user_id":  c.GetString("user_id"),
+				"username": c.GetString("username"),
+			})
+		})
+	}
+
+	// 健康检查
+	r.GET("/health", func(c *gin.Context) {
+		c.JSON(200, gin.H{"status": "ok"})
+	})
+
 	log.Printf("ReelHive server starting on :%d", cfg.Server.Port)
+
+	// 启动服务器
+	go func() {
+		if err := r.Run(fmt.Sprintf(":%d", cfg.Server.Port)); err != nil {
+			log.Fatalf("server failed to start: %v", err)
+		}
+	}()
 
 	// 监听系统信号，优雅关闭
 	quit := make(chan os.Signal, 1)

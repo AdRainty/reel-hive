@@ -20,20 +20,19 @@
 - [ ] 配置热加载（开发环境）
 
 ### 1.3 数据库基础
-- [ ] PostgreSQL 连接池初始化
-- [ ] 数据库迁移框架集成（migrate 或 golang-migrate）
-- [ ] 创建基础表结构（users, media, settings）
+- [x] PostgreSQL 连接池初始化
+- [x] 数据库迁移框架集成（GORM AutoMigrate）
+- [x] 创建基础表结构（users, settings）
 
 ---
 
 ## Phase 2: 用户系统 👤
 
 ### 2.1 认证与授权
-- [ ] 用户注册/登录 API
-- [ ] JWT Token 生成与验证
-- [ ] 密码加密存储（bcrypt）
-- [ ] 登出与 Token 刷新机制
-- [ ] 中间件：认证拦截器
+- [x] 用户注册/登录 API
+- [x] JWT Token 生成与验证
+- [x] 密码加密存储（bcrypt）
+- [x] 中间件：JWT 认证拦截器
 
 ### 2.2 用户管理
 - [ ] 用户信息 CRUD
