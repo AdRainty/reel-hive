@@ -39,6 +39,10 @@ func main() {
 	mediaHandler := handler.NewMediaHandler(mediaService)
 	scannerService := service.NewScannerService(database.DB)
 	scanHandler := handler.NewScanHandler(scannerService)
+	userService := service.NewUserService(database.DB)
+	userHandler := handler.NewUserHandler(userService)
+	libraryService := service.NewLibraryService(database.DB)
+	libraryHandler := handler.NewLibraryHandler(libraryService)
 
 	// 设置 Gin 模式
 	gin.SetMode(cfg.Server.Mode)
@@ -57,10 +61,12 @@ func main() {
 	protected := r.Group("/api/v1")
 	protected.Use(middleware.JWTAuth(cfg))
 	{
+		// 当前用户信息
 		protected.GET("/user/me", func(c *gin.Context) {
 			c.JSON(200, gin.H{
 				"user_id":  c.GetString("user_id"),
 				"username": c.GetString("username"),
+				"role":     c.GetString("role"),
 			})
 		})
 
@@ -75,6 +81,17 @@ func main() {
 		protected.GET("/scan/tasks", scanHandler.ListScanTasks)
 		protected.GET("/scan/tasks/:id", scanHandler.GetScanTask)
 		protected.GET("/scan/dirs", scanHandler.ListDirectories)
+
+		// 用户管理路由
+		protected.GET("/users", userHandler.ListUsers)
+		protected.PUT("/users/:id/role", userHandler.UpdateRole)
+		protected.DELETE("/users/:id", userHandler.DeleteUser)
+
+		// 媒体库管理路由
+		protected.GET("/library/paths", libraryHandler.GetPaths)
+		protected.POST("/library/paths", libraryHandler.SetPaths)
+		protected.POST("/library/paths/add", libraryHandler.AddPath)
+		protected.POST("/library/paths/remove", libraryHandler.RemovePath)
 	}
 
 	// 健康检查

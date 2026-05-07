@@ -33,7 +33,7 @@ const statusLabels: Record<string, { text: string; color: string }> = {
   failed: { text: '失败', color: 'text-red-500' },
 }
 
-export default function SettingsPage() {
+export default function AdminScanPage() {
   const [scanPath, setScanPath] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -152,7 +152,7 @@ export default function SettingsPage() {
 
   return (
     <div className="max-w-2xl">
-      <h1 className="text-2xl font-bold text-text-primary mb-8">媒体库设置</h1>
+      <h1 className="text-2xl font-bold text-text-primary mb-8">扫描任务</h1>
 
       {/* 添加扫描路径 */}
       <div className="bg-bg-surface rounded-2xl border border-border-color p-6 mb-6">

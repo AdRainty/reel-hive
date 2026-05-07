@@ -5,7 +5,9 @@ import HomePage from '../pages/Home'
 import LoginPage from '../pages/auth/LoginPage'
 import MediaListPage from '../pages/media/MediaListPage'
 import MediaDetailPage from '../pages/media/MediaDetailPage'
-import SettingsPage from '../pages/SettingsPage'
+import AdminUsersPage from '../pages/admin/AdminUsersPage'
+import AdminLibraryPage from '../pages/admin/AdminLibraryPage'
+import AdminScanPage from '../pages/admin/AdminScanPage'
 
 // 检查是否已登录的路由守卫
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -35,10 +37,6 @@ const router = createBrowserRouter([
         element: <HomePage />,
       },
       {
-        path: 'media',
-        element: <MediaListPage />,
-      },
-      {
         path: 'movies',
         element: <MediaListPage />,
       },
@@ -58,9 +56,18 @@ const router = createBrowserRouter([
         path: 'media/:id',
         element: <MediaDetailPage />,
       },
+      // 系统管理
       {
-        path: 'settings',
-        element: <SettingsPage />,
+        path: 'admin/users',
+        element: <AdminUsersPage />,
+      },
+      {
+        path: 'admin/library',
+        element: <AdminLibraryPage />,
+      },
+      {
+        path: 'admin/scan',
+        element: <AdminScanPage />,
       },
     ],
   },
