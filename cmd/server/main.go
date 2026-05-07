@@ -37,6 +37,8 @@ func main() {
 	authHandler := handler.NewAuthHandler(authService)
 	mediaService := service.NewMediaService(database.DB)
 	mediaHandler := handler.NewMediaHandler(mediaService)
+	scannerService := service.NewScannerService(database.DB)
+	scanHandler := handler.NewScanHandler(scannerService)
 
 	// 设置 Gin 模式
 	gin.SetMode(cfg.Server.Mode)
@@ -67,6 +69,11 @@ func main() {
 		protected.GET("/media/:id", mediaHandler.GetDetail)
 		protected.DELETE("/media/:id", mediaHandler.Delete)
 		protected.GET("/media/stats", mediaHandler.Stats)
+
+		// 扫描任务相关路由
+		protected.POST("/scan", scanHandler.StartScan)
+		protected.GET("/scan/tasks", scanHandler.ListScanTasks)
+		protected.GET("/scan/tasks/:id", scanHandler.GetScanTask)
 	}
 
 	// 健康检查

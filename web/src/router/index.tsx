@@ -5,6 +5,7 @@ import HomePage from '../pages/Home'
 import LoginPage from '../pages/auth/LoginPage'
 import MediaListPage from '../pages/media/MediaListPage'
 import MediaDetailPage from '../pages/media/MediaDetailPage'
+import SettingsPage from '../pages/SettingsPage'
 
 // 检查是否已登录的路由守卫
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -52,6 +53,10 @@ const router = createBrowserRouter([
       {
         path: 'media/:id',
         element: <MediaDetailPage />,
+      },
+      {
+        path: 'settings',
+        element: <SettingsPage />,
       },
     ],
   },
