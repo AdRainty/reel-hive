@@ -22,7 +22,6 @@ func NewMediaHandler(mediaService *service.MediaService) *MediaHandler {
 func (h *MediaHandler) List(c *gin.Context) {
 	var q service.ListQuery
 	if err := c.ShouldBindQuery(&q); err != nil {
-		// 绑定失败时使用默认值
 		q.Page = 1
 		q.PageSize = 20
 	}

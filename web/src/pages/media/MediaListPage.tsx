@@ -47,13 +47,16 @@ export default function MediaListPage() {
 
   // 根据当前路由路径自动确定类型
   const pathToType: Record<string, string> = {
-    '/media': '',
+    '/media': 'unknown',
     '/movies': 'movie',
     '/shows': 'show',
     '/music': 'music',
     '/photos': 'photo',
   }
   const [filterType, setFilterType] = useState(pathToType[location.pathname] || '')
+
+  // 判断是否为未分类视图
+  const isUnclassified = filterType === 'unknown'
 
   // 路由变化时自动更新筛选类型
   useEffect(() => {
@@ -72,7 +75,12 @@ export default function MediaListPage() {
         page: String(p),
         page_size: '20',
       })
-      if (type) params.set('type', type)
+      // 未分类使用 unclassified 参数
+      if (type === 'unknown') {
+        params.set('unclassified', 'true')
+      } else if (type) {
+        params.set('type', type)
+      }
 
       const res = await fetch(`/api/v1/media?${params}`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -103,7 +111,7 @@ export default function MediaListPage() {
       {/* 页头 */}
       <div className="mb-8">
         <h1 className="text-2xl font-bold text-text-primary">
-          {typeLabels[filterType] ? `${typeLabels[filterType]}库` : '媒体库'}
+          {isUnclassified ? '未分类媒体' : (typeLabels[filterType] ? `${typeLabels[filterType]}库` : '媒体库')}
         </h1>
       </div>
 
@@ -130,8 +138,12 @@ export default function MediaListPage() {
           <svg className="w-16 h-16 mb-4 opacity-50" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1}>
             <path d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z" />
           </svg>
-          <p className="text-lg font-medium">暂无媒体内容</p>
-          <p className="text-sm mt-1">请先添加媒体库路径并执行扫描</p>
+          <p className="text-lg font-medium">
+            {isUnclassified ? '没有未分类的媒体文件' : '暂无媒体内容'}
+          </p>
+          <p className="text-sm mt-1">
+            {isUnclassified ? '扫描时无法识别类型的文件会显示在这里' : '请先添加媒体库路径并执行扫描'}
+          </p>
         </div>
       ) : (
         <>

@@ -13,3 +13,10 @@ sslmode = "disable"
 [media]
 storage_path = "./data/media"
 cache_path = "./data/cache"
+
+# 各类型媒体存储子目录（留空则使用默认子目录）
+[media.paths]
+movies = "./data/media/movies"
+tvshows = "./data/media/tvshows"
+music = "./data/media/musics"
+photos = "./data/media/photos"

@@ -124,7 +124,8 @@ func (s *ScannerService) scanDirectory(taskID uint, path string) {
 		ext := strings.ToLower(filepath.Ext(filePath))
 		mediaType, ok := detectMediaType(ext)
 		if !ok {
-			return nil
+			// 未知类型也入库，标记为 unclassified
+			mediaType = "unknown"
 		}
 
 		mu.Lock()
@@ -194,6 +195,11 @@ func detectMediaType(ext string) (string, bool) {
 		return t, true
 	}
 	return "", false
+}
+
+// IsKnownMediaType 判断是否为已知媒体类型
+func IsKnownMediaType(mediaType string) bool {
+	return mediaType != ""
 }
 
 // updateTask 更新任务状态

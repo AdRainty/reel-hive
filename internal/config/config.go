@@ -32,8 +32,46 @@ type DatabaseConfig struct {
 
 // MediaConfig 媒体存储配置
 type MediaConfig struct {
-	StoragePath string `toml:"storage_path"`
-	CachePath   string `toml:"cache_path"`
+	StoragePath string            `toml:"storage_path"` // 根存储路径
+	CachePath   string            `toml:"cache_path"`
+	Paths       MediaPathsConfig  `toml:"paths"` // 各类型媒体子路径
+}
+
+// MediaPathsConfig 各类型媒体存储子目录
+type MediaPathsConfig struct {
+	Movies  string `toml:"movies"`  // 电影目录
+	TVShows string `toml:"tvshows"` // 剧集目录
+	Music   string `toml:"music"`   // 音乐目录
+	Photos  string `toml:"photos"`  // 照片目录
+}
+
+// GetTypedPath 根据媒体类型返回完整存储路径
+func (m *MediaConfig) GetTypedPath(mediaType string) string {
+	base := m.StoragePath
+	switch mediaType {
+	case "movie":
+		if m.Paths.Movies != "" {
+			return m.Paths.Movies
+		}
+		return base + "/movies"
+	case "show":
+		if m.Paths.TVShows != "" {
+			return m.Paths.TVShows
+		}
+		return base + "/tvshows"
+	case "music":
+		if m.Paths.Music != "" {
+			return m.Paths.Music
+		}
+		return base + "/musics"
+	case "photo":
+		if m.Paths.Photos != "" {
+			return m.Paths.Photos
+		}
+		return base + "/photos"
+	default:
+		return base + "/uncategorized"
+	}
 }
 
 // DSN 返回 PostgreSQL 连接字符串

@@ -3,7 +3,6 @@ import { NavLink } from 'react-router-dom'
 // 内容导航菜单
 const contentNav = [
   { label: '首页', icon: 'home', path: '/' },
-  { label: '媒体库', icon: 'library', path: '/media' },
   { label: '电影', icon: 'movie', path: '/movies' },
   { label: '剧集', icon: 'tv', path: '/shows' },
   { label: '音乐', icon: 'music', path: '/music' },
@@ -12,6 +11,7 @@ const contentNav = [
 
 // 后台管理菜单
 const adminNav = [
+  { label: '媒体库', icon: 'library', path: '/media' },
   { label: '设置', icon: 'settings', path: '/settings' },
 ]
 

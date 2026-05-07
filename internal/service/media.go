@@ -19,9 +19,10 @@ func NewMediaService(db *gorm.DB) *MediaService {
 
 // ListQuery 媒体列表查询参数
 type ListQuery struct {
-	Type     string `form:"type"`
-	Page     int    `form:"page"`
-	PageSize int    `form:"page_size"`
+	Type         string `form:"type"`          // 按类型过滤
+	Unclassified bool   `form:"unclassified"`  // 只显示未分类（type=unknown）
+	Page         int    `form:"page"`
+	PageSize     int    `form:"page_size"`
 }
 
 // List 分页获取媒体列表
@@ -38,7 +39,11 @@ func (s *MediaService) List(q ListQuery) (*model.MediaListResponse, error) {
 
 	query := s.db.Model(&model.Media{})
 
-	if q.Type != "" {
+	// 未分类过滤
+	if q.Unclassified {
+		query = query.Where("type = ?", "unknown")
+	} else if q.Type != "" {
+		// 按类型过滤
 		query = query.Where("type = ?", q.Type)
 	}
 
