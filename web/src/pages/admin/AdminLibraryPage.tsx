@@ -7,6 +7,29 @@ const mediaTypes = [
   { key: 'photos', label: '照片', icon: '📷' },
 ]
 
+// 扫描任务接口
+interface ScanTask {
+  id: number
+  path: string
+  status: string
+  total: number
+  processed: number
+  error: string
+  started_at: string
+  finished_at: string | null
+}
+
+function getProgress(task: ScanTask): number {
+  if (task.total === 0) return 0
+  return Math.round((task.processed / task.total) * 100)
+}
+
+const statusLabels: Record<string, { text: string; color: string }> = {
+  running: { text: '扫描中', color: 'text-blue-500' },
+  completed: { text: '已完成', color: 'text-green-500' },
+  failed: { text: '失败', color: 'text-red-500' },
+}
+
 export default function AdminLibraryPage() {
   const [paths, setPaths] = useState<Record<string, string[]>>({})
   const [loading, setLoading] = useState(true)
@@ -14,6 +37,11 @@ export default function AdminLibraryPage() {
   const [success, setSuccess] = useState('')
   const [newPath, setNewPath] = useState('')
   const [selectedType, setSelectedType] = useState('movies')
+
+  // 扫描相关状态
+  const [scanningType, setScanningType] = useState<string | null>(null)
+  const [activeScans, setActiveScans] = useState<Record<string, ScanTask>>({})
+  const [scanHistory, setScanHistory] = useState<ScanTask[]>([])
 
   const fetchPaths = async () => {
     setLoading(true)
@@ -32,9 +60,77 @@ export default function AdminLibraryPage() {
     }
   }
 
+  const fetchScanTasks = async () => {
+    try {
+      const token = localStorage.getItem('token')
+      const res = await fetch('/api/v1/scan/tasks', {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) return
+      const data: ScanTask[] = await res.json()
+      setScanHistory(data)
+      // 找出正在运行的任务
+      const running: Record<string, ScanTask> = {}
+      data.forEach((t) => {
+        if (t.status === 'running') {
+          // 匹配对应的媒体类型
+          for (const mt of mediaTypes) {
+            const typePaths = paths[mt.key] || []
+            if (typePaths.some((p) => t.path.startsWith(p))) {
+              running[mt.key] = t
+            }
+          }
+        }
+      })
+      setActiveScans(running)
+    } catch {
+      // 静默失败
+    }
+  }
+
   useEffect(() => {
     fetchPaths()
+    fetchScanTasks()
   }, [])
+
+  // 定时刷新扫描状态
+  useEffect(() => {
+    const interval = setInterval(fetchScanTasks, 3000)
+    return () => clearInterval(interval)
+  }, [paths])
+
+  // 启动扫描
+  const handleScan = async (type: string) => {
+    const typePaths = paths[type] || []
+    if (typePaths.length === 0) {
+      setError('请先为该类型添加媒体目录')
+      return
+    }
+
+    setError('')
+    setScanningType(type)
+
+    try {
+      const token = localStorage.getItem('token')
+      // 扫描该类型所有已配置的目录
+      for (const path of typePaths) {
+        await fetch('/api/v1/scan', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ path }),
+        })
+      }
+      setSuccess('扫描任务已启动')
+      setTimeout(fetchScanTasks, 1000)
+    } catch {
+      setError('网络错误')
+    } finally {
+      setScanningType(null)
+    }
+  }
 
   const handleAdd = async () => {
     if (!newPath.trim()) {
@@ -124,7 +220,7 @@ export default function AdminLibraryPage() {
         <div className="mb-4 px-4 py-3 rounded-xl bg-green-500/10 text-green-500 text-sm">{success}</div>
       )}
 
-      {/* 已配置的目录 */}
+      {/* 媒体类型目录 + 刷新按钮 */}
       {loading ? (
         <div className="animate-pulse space-y-3">
           {Array.from({ length: 4 }).map((_, i) => (
@@ -132,14 +228,49 @@ export default function AdminLibraryPage() {
           ))}
         </div>
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-4 mb-8">
           {mediaTypes.map((type) => {
             const typePaths = paths[type.key] || []
+            const activeScan = activeScans[type.key]
+            const isScanning = !!(scanningType === type.key || activeScan)
+            const progress = activeScan ? getProgress(activeScan) : 0
+
             return (
               <div key={type.key} className="bg-bg-surface rounded-2xl border border-border-color p-6">
-                <h3 className="text-base font-semibold text-text-primary mb-3">
-                  {type.icon} {type.label}
-                </h3>
+                {/* 标题行 + 刷新按钮 */}
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-base font-semibold text-text-primary">
+                    {type.icon} {type.label}
+                  </h3>
+                  <button
+                    onClick={() => handleScan(type.key)}
+                    disabled={isScanning || typePaths.length === 0}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm bg-bg-base border border-border-color text-text-secondary hover:text-text-primary disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    title="刷新目录"
+                  >
+                    <svg className={`w-4 h-4 ${isScanning ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                      <path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    {isScanning ? '扫描中...' : '刷新'}
+                  </button>
+                </div>
+
+                {/* 扫描进度条 */}
+                {isScanning && activeScan && (
+                  <div className="mb-3">
+                    <div className="w-full h-2 bg-bg-hover rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-primary-500 rounded-full transition-all duration-300"
+                        style={{ width: `${progress}%` }}
+                      />
+                    </div>
+                    <p className="text-xs text-text-secondary mt-1">
+                      {activeScan.processed} / {activeScan.total} 文件 ({progress}%)
+                    </p>
+                  </div>
+                )}
+
+                {/* 目录列表 */}
                 {typePaths.length === 0 ? (
                   <p className="text-sm text-text-secondary py-2">未配置目录</p>
                 ) : (
@@ -165,6 +296,58 @@ export default function AdminLibraryPage() {
           })}
         </div>
       )}
+
+      {/* 扫描历史记录 */}
+      <div className="bg-bg-surface rounded-2xl border border-border-color p-6">
+        <h2 className="text-lg font-semibold text-text-primary mb-4">扫描历史记录</h2>
+        {scanHistory.length === 0 ? (
+          <p className="text-sm text-text-secondary py-4">暂无扫描记录</p>
+        ) : (
+          <div className="space-y-3">
+            {scanHistory.map((task) => {
+              const status = statusLabels[task.status] || { text: task.status, color: 'text-text-secondary' }
+              const progress = getProgress(task)
+              return (
+                <div
+                  key={task.id}
+                  className="p-4 rounded-xl border border-border-color bg-bg-base"
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-sm font-mono text-text-secondary truncate max-w-[50%]">
+                      {task.path}
+                    </span>
+                    <span className={`text-sm font-medium ${status.color}`}>
+                      {status.text}
+                    </span>
+                  </div>
+                  {task.status === 'running' ? (
+                    <div className="w-full h-2 bg-bg-hover rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-primary-500 rounded-full transition-all duration-300"
+                        style={{ width: `${progress}%` }}
+                      />
+                    </div>
+                  ) : (
+                    <div className="w-full h-2 bg-bg-hover rounded-full overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${task.status === 'completed' ? 'bg-green-500' : 'bg-red-500'}`}
+                        style={{ width: `${progress}%` }}
+                      />
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between mt-2 text-xs text-text-secondary">
+                    <span>{task.processed} / {task.total} 文件</span>
+                    <span>{new Date(task.started_at).toLocaleString('zh-CN')}</span>
+                  </div>
+                  {task.error && (
+                    <p className="text-xs text-red-500 mt-2">{task.error}</p>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
     </div>
   )
 }

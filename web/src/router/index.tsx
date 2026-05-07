@@ -7,7 +7,6 @@ import MediaListPage from '../pages/media/MediaListPage'
 import MediaDetailPage from '../pages/media/MediaDetailPage'
 import AdminUsersPage from '../pages/admin/AdminUsersPage'
 import AdminLibraryPage from '../pages/admin/AdminLibraryPage'
-import AdminScanPage from '../pages/admin/AdminScanPage'
 
 // 检查是否已登录的路由守卫
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -64,10 +63,6 @@ const router = createBrowserRouter([
       {
         path: 'admin/library',
         element: <AdminLibraryPage />,
-      },
-      {
-        path: 'admin/scan',
-        element: <AdminScanPage />,
       },
     ],
   },
