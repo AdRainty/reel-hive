@@ -20,6 +20,9 @@ func AutoMigrate() error {
 		return err
 	}
 
+	// 修复 tmdb_id 唯一索引问题：允许未匹配的媒体（tmdb_id=0）有多条记录
+	DB.Exec("DROP INDEX IF EXISTS idx_media_tmdb_id")
+
 	log.Println("database migration completed")
 	return nil
 }

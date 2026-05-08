@@ -20,7 +20,7 @@ type Media struct {
 	ReleaseDate  *time.Time     `json:"release_date"`                               // 发行日期
 	Rating       float64        `gorm:"default:0" json:"rating"`                    // 评分
 	VoteCount    int            `gorm:"default:0" json:"vote_count"`                // 评分数
-	TMDBID       int            `gorm:"uniqueIndex" json:"tmdb_id"`                 // TMDB ID
+	TMDBID       int            `gorm:"index" json:"tmdb_id"`                      // TMDB ID
 	Status       string         `gorm:"size:32;default:pending" json:"status"`      // pending, matched, failed
 	CreatedAt    time.Time      `json:"created_at"`
 	UpdatedAt    time.Time      `json:"updated_at"`
