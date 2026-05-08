@@ -62,7 +62,7 @@ func (s *MediaService) List(q ListQuery) (*model.MediaListResponse, error) {
 
 	// 按发行年份过滤
 	if q.Year > 0 {
-		query = query.Where("strftime('%Y', release_date) = ?", fmt.Sprintf("%04d", q.Year))
+		query = query.Where("EXTRACT(YEAR FROM release_date) = ?", q.Year)
 	}
 
 	// 按观看状态过滤
