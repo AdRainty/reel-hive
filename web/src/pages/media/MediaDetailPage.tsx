@@ -14,6 +14,8 @@ interface Media {
   duration: number
   release_date: string | null
   file_size: number
+  tmdb_id: number
+  status: string
 }
 
 const typeLabels: Record<string, string> = {
@@ -46,8 +48,15 @@ export default function MediaDetailPage() {
   const [media, setMedia] = useState<Media | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [isAdmin, setIsAdmin] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
 
   useEffect(() => {
+    // 检查是否管理员
+    const role = localStorage.getItem('role')
+    setIsAdmin(role === 'admin')
+
     const fetchDetail = async () => {
       setLoading(true)
       setError('')
@@ -72,6 +81,54 @@ export default function MediaDetailPage() {
     }
     fetchDetail()
   }, [id])
+
+  // 删除媒体
+  const handleDelete = async () => {
+    if (!confirm(`确定要删除「${media?.title}」吗？此操作不可撤销。`)) return
+    setDeleting(true)
+    try {
+      const token = localStorage.getItem('token')
+      const res = await fetch(`/api/v1/media/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (res.ok) {
+        navigate(-1)
+      } else {
+        const data = await res.json()
+        setError(data.error || '删除失败')
+      }
+    } catch {
+      setError('网络错误')
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  // 从 TMDB 刷新元数据
+  const handleRefreshTMDB = async () => {
+    if (!confirm('将从 TMDB 搜索并更新此媒体的元数据，确定继续？')) return
+    setRefreshing(true)
+    setError('')
+    try {
+      const token = localStorage.getItem('token')
+      const res = await fetch(`/api/v1/media/${id}/refresh-tmdb`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (res.ok) {
+        const updated: Media = await res.json()
+        setMedia(updated)
+      } else {
+        const data = await res.json()
+        setError(data.error || 'TMDB 匹配失败')
+      }
+    } catch {
+      setError('网络错误')
+    } finally {
+      setRefreshing(false)
+    }
+  }
 
   if (loading) {
     return (
@@ -138,6 +195,11 @@ export default function MediaDetailPage() {
             <span className="px-2.5 py-1 rounded-lg bg-bg-hover text-text-secondary text-sm flex-shrink-0">
               {typeLabels[media.type]}
             </span>
+            {media.tmdb_id > 0 && (
+              <span className="px-2 py-1 rounded-lg bg-blue-500/10 text-blue-500 text-xs flex-shrink-0">
+                TMDB
+              </span>
+            )}
           </div>
 
           {/* 评分和元数据 */}
@@ -171,6 +233,39 @@ export default function MediaDetailPage() {
               <h2 className="text-lg font-semibold text-text-primary mb-2">简介</h2>
               <p className="text-text-secondary leading-relaxed">{media.overview}</p>
             </div>
+          )}
+
+          {/* 管理员维护操作 */}
+          {isAdmin && (
+            <div className="mt-6 pt-6 border-t border-border-color">
+              <h2 className="text-lg font-semibold text-text-primary mb-3">维护操作</h2>
+              <div className="flex flex-wrap gap-3">
+                {/* TMDB 元数据刷新 */}
+                {(media.type === 'movie' || media.type === 'show') && (
+                  <button
+                    onClick={handleRefreshTMDB}
+                    disabled={refreshing}
+                    className="px-4 py-2 rounded-xl border border-border-color bg-bg-base text-text-secondary text-sm hover:text-primary-500 hover:border-primary-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    title="通过 TMDB 搜索匹配并更新元数据"
+                  >
+                    {refreshing ? 'TMDB 匹配中...' : '🔄 从 TMDB 刷新元数据'}
+                  </button>
+                )}
+                {/* 删除媒体 */}
+                <button
+                  onClick={handleDelete}
+                  disabled={deleting}
+                  className="px-4 py-2 rounded-xl border border-red-500/30 bg-red-500/10 text-red-500 text-sm hover:bg-red-500/20 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  {deleting ? '删除中...' : '🗑 删除此媒体'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* 错误提示 */}
+          {error && (
+            <div className="mt-4 px-4 py-3 rounded-xl bg-red-500/10 text-red-500 text-sm">{error}</div>
           )}
         </div>
       </div>

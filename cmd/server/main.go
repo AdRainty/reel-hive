@@ -33,18 +33,18 @@ func main() {
 	}
 
 	// 初始化服务
+	exploreService := service.NewExploreService(cfg, database.DB)
+	mikanService := service.NewMikanService(cfg, database.DB)
 	authService := service.NewAuthService(database.DB, cfg)
 	authHandler := handler.NewAuthHandler(authService)
 	mediaService := service.NewMediaService(database.DB)
-	mediaHandler := handler.NewMediaHandler(mediaService)
+	mediaHandler := handler.NewMediaHandler(mediaService, exploreService)
 	scannerService := service.NewScannerService(database.DB)
 	scanHandler := handler.NewScanHandler(scannerService)
 	userService := service.NewUserService(database.DB)
 	userHandler := handler.NewUserHandler(userService)
 	libraryService := service.NewLibraryService(database.DB)
 	libraryHandler := handler.NewLibraryHandler(libraryService)
-	exploreService := service.NewExploreService(cfg, database.DB)
-	mikanService := service.NewMikanService(cfg, database.DB)
 	exploreHandler := handler.NewExploreHandler(exploreService, mikanService)
 	settingsService := service.NewSettingsService(database.DB)
 	settingsHandler := handler.NewSettingsHandler(settingsService)
@@ -94,13 +94,19 @@ func main() {
 		// 媒体相关路由
 		protected.GET("/media", mediaHandler.List)
 		protected.GET("/media/:id", mediaHandler.GetDetail)
-		protected.DELETE("/media/:id", mediaHandler.Delete)
+		protected.DELETE("/media/:id", middleware.RoleAuth("admin"), mediaHandler.Delete)
 		protected.GET("/media/stats", mediaHandler.Stats)
+
+		// 媒体维护路由（仅管理员可访问：TMDB 数据修正、元数据刷新等）
+		protected.PUT("/media/:id", middleware.RoleAuth("admin"), mediaHandler.Update)
+		protected.POST("/media/:id/refresh-tmdb", middleware.RoleAuth("admin"), mediaHandler.RefreshTMDBMeta)
+		protected.POST("/media/batch-match", middleware.RoleAuth("admin"), exploreHandler.BatchMatchMedia)
 
 		// 扫描任务相关路由（仅管理员可访问）
 		protected.POST("/scan", middleware.RoleAuth("admin"), scanHandler.StartScan)
 		protected.GET("/scan/tasks", middleware.RoleAuth("admin"), scanHandler.ListScanTasks)
 		protected.GET("/scan/tasks/:id", middleware.RoleAuth("admin"), scanHandler.GetScanTask)
+		protected.DELETE("/scan/tasks/completed", middleware.RoleAuth("admin"), scanHandler.ClearCompletedTasks)
 		protected.GET("/scan/dirs", middleware.RoleAuth("admin"), scanHandler.ListDirectories)
 
 		// 用户管理路由（仅管理员可访问）

@@ -100,6 +100,41 @@ func (h *ExploreHandler) TmdbDiscover(c *gin.Context) {
 	c.JSON(http.StatusOK, result)
 }
 
+// BatchMatchMedia 批量匹配待处理媒体与 TMDB 数据
+func (h *ExploreHandler) BatchMatchMedia(c *gin.Context) {
+	limit := 0 // 默认不限制
+	if l := c.Query("limit"); l != "" {
+		limit, _ = strconv.Atoi(l)
+	}
+
+	results, err := h.exploreService.BatchMatchPendingMedia(limit)
+	if err != nil {
+		if errors.Is(err, service.ErrTmdbNotConfigured) {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "TMDB API 未配置"})
+			return
+		}
+		c.JSON(http.StatusBadGateway, gin.H{"error": "批量匹配失败: " + err.Error()})
+		return
+	}
+
+	matched := 0
+	failed := 0
+	for _, r := range results {
+		if r.Status == "matched" {
+			matched++
+		} else {
+			failed++
+		}
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"results": results,
+		"total":   len(results),
+		"matched": matched,
+		"failed":  failed,
+	})
+}
+
 // MikanRSS 获取蜜柑计划 RSS 订阅内容
 func (h *ExploreHandler) MikanRSS(c *gin.Context) {
 	result, err := h.mikanService.FetchRSS()

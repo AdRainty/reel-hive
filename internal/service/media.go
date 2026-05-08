@@ -91,6 +91,11 @@ func (s *MediaService) Update(media *model.Media) error {
 	return s.db.Save(media).Error
 }
 
+// UpdateFields 按 map 更新媒体字段（白名单已由 handler 校验）
+func (s *MediaService) UpdateFields(id uint, updates map[string]interface{}) error {
+	return s.db.Model(&model.Media{}).Where("id = ?", id).Updates(updates).Error
+}
+
 // Delete 删除媒体记录
 func (s *MediaService) Delete(id uint) error {
 	return s.db.Delete(&model.Media{}, id).Error

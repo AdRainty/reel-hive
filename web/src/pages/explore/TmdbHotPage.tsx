@@ -51,6 +51,7 @@ export default function TmdbHotPage() {
   const [loading, setLoading] = useState(true)
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
+  const [totalResults, setTotalResults] = useState(0)
   const [error, setError] = useState('')
 
   // 搜索和筛选状态
@@ -118,6 +119,7 @@ export default function TmdbHotPage() {
       const data: TmdbHotShowsResponse = await res.json()
       setShows(data.items)
       setTotalPages(data.total_pages)
+      setTotalResults(data.total)
       setPage(data.page)
     } catch {
       setError('网络错误')
@@ -164,7 +166,7 @@ export default function TmdbHotPage() {
           </h1>
           <p className="text-text-secondary mt-1 text-sm">
             {hasFilters
-              ? `找到 ${shows.length} 个结果`
+              ? `找到 ${totalResults} 个结果`
               : '来自 TMDB 的全球热门电视剧推荐'}
           </p>
         </div>

@@ -42,6 +42,9 @@ export default function AdminLibraryPage() {
   const [scanningType, setScanningType] = useState<string | null>(null)
   const [activeScans, setActiveScans] = useState<Record<string, ScanTask>>({})
   const [scanHistory, setScanHistory] = useState<ScanTask[]>([])
+  const [clearingHistory, setClearingHistory] = useState(false)
+  const [matchingTMDB, setMatchingTMDB] = useState(false)
+  const [matchResult, setMatchResult] = useState<string>('')
 
   const fetchPaths = async () => {
     setLoading(true)
@@ -162,6 +165,61 @@ export default function AdminLibraryPage() {
     }
   }
 
+  // 批量匹配 TMDB 元数据
+  const handleBatchMatch = async () => {
+    if (!confirm('将对所有 pending 状态的媒体进行 TMDB 元数据匹配，确定继续？')) return
+    setMatchingTMDB(true)
+    setMatchResult('')
+    setError('')
+    try {
+      const token = localStorage.getItem('token')
+      const res = await fetch('/api/v1/media/batch-match', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+      })
+      const data = await res.json()
+      if (res.ok) {
+        setMatchResult(`匹配完成：成功 ${data.matched} 条，失败 ${data.failed} 条`)
+        setSuccess(`TMDB 元数据匹配完成，成功 ${data.matched} 条`)
+      } else {
+        setError(data.error || '匹配失败')
+      }
+    } catch {
+      setError('网络错误')
+    } finally {
+      setMatchingTMDB(false)
+    }
+  }
+
+  // 清除已完成的扫描历史记录
+  const handleClearHistory = async () => {
+    if (!confirm('确定要清除所有已完成和失败的扫描历史记录吗？')) return
+    setClearingHistory(true)
+    try {
+      const token = localStorage.getItem('token')
+      const res = await fetch('/api/v1/scan/tasks/completed', {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+      })
+      if (res.ok) {
+        setSuccess('扫描历史已清除')
+        fetchScanTasks()
+      } else {
+        setError('清除失败')
+      }
+    } catch {
+      setError('网络错误')
+    } finally {
+      setClearingHistory(false)
+    }
+  }
+
   const handleRemove = async (type: string, path: string) => {
     try {
       const token = localStorage.getItem('token')
@@ -181,7 +239,20 @@ export default function AdminLibraryPage() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-text-primary mb-6">媒体库管理</h1>
+      <div className="flex items-center justify-between mb-6">
+        <h1 className="text-2xl font-bold text-text-primary">媒体库管理</h1>
+        <button
+          onClick={handleBatchMatch}
+          disabled={matchingTMDB}
+          className="px-4 py-2 rounded-xl bg-blue-500 text-white text-sm font-medium hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          title="自动匹配 pending 状态的媒体与 TMDB 数据"
+        >
+          {matchingTMDB ? '匹配中...' : '📡 批量匹配 TMDB'}
+        </button>
+      </div>
+      {matchResult && (
+        <div className="mb-4 px-4 py-3 rounded-xl bg-blue-500/10 text-blue-500 text-sm">{matchResult}</div>
+      )}
 
       {/* 添加目录 */}
       <div className="bg-bg-surface rounded-2xl border border-border-color p-6 mb-6">
@@ -299,7 +370,18 @@ export default function AdminLibraryPage() {
 
       {/* 扫描历史记录 */}
       <div className="bg-bg-surface rounded-2xl border border-border-color p-6">
-        <h2 className="text-lg font-semibold text-text-primary mb-4">扫描历史记录</h2>
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-lg font-semibold text-text-primary">扫描历史记录</h2>
+          {scanHistory.some((t) => t.status === 'completed' || t.status === 'failed') && (
+            <button
+              onClick={handleClearHistory}
+              disabled={clearingHistory}
+              className="px-3 py-1.5 rounded-lg text-sm text-red-500 hover:text-red-600 hover:bg-red-500/10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            >
+              {clearingHistory ? '清除中...' : '清除已完成'}
+            </button>
+          )}
+        </div>
         {scanHistory.length === 0 ? (
           <p className="text-sm text-text-secondary py-4">暂无扫描记录</p>
         ) : (

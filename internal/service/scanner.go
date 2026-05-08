@@ -228,3 +228,9 @@ func (s *ScannerService) ListScanTasks() ([]*model.ScanTask, error) {
 	err := s.db.Order("created_at DESC").Limit(10).Find(&tasks).Error
 	return tasks, err
 }
+
+// ClearCompletedTasks 清除所有已完成和失败的扫描历史记录
+func (s *ScannerService) ClearCompletedTasks() (int64, error) {
+	result := s.db.Where("status IN ?", []string{"completed", "failed"}).Delete(&model.ScanTask{})
+	return result.RowsAffected, result.Error
+}

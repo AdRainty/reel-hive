@@ -1,8 +1,10 @@
 package handler
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/reelhive/reelhive/internal/service"
@@ -10,12 +12,13 @@ import (
 
 // MediaHandler 媒体相关 Handler
 type MediaHandler struct {
-	mediaService *service.MediaService
+	mediaService   *service.MediaService
+	exploreService *service.ExploreService
 }
 
 // NewMediaHandler 创建媒体 Handler
-func NewMediaHandler(mediaService *service.MediaService) *MediaHandler {
-	return &MediaHandler{mediaService: mediaService}
+func NewMediaHandler(mediaService *service.MediaService, exploreService *service.ExploreService) *MediaHandler {
+	return &MediaHandler{mediaService: mediaService, exploreService: exploreService}
 }
 
 // List 获取媒体列表（分页、过滤）
@@ -50,6 +53,119 @@ func (h *MediaHandler) GetDetail(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, media)
+}
+
+// Update 更新媒体信息（用于 TMDB 数据修正等维护操作）
+func (h *MediaHandler) Update(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "无效的媒体 ID"})
+		return
+	}
+
+	// 先获取现有媒体记录
+	_, err = h.mediaService.GetByID(uint(id))
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "媒体不存在"})
+		return
+	}
+
+	// 解析请求体中的字段（只更新允许修改的字段）
+	var updates map[string]interface{}
+	if err := c.ShouldBindJSON(&updates); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "无效的请求数据"})
+		return
+	}
+
+	// 白名单：只允许更新以下字段
+	allowedFields := map[string]bool{
+		"title": true, "overview": true, "poster_path": true,
+		"backdrop_path": true, "release_date": true, "rating": true,
+		"vote_count": true, "tmdb_id": true, "status": true,
+	}
+
+	for key := range updates {
+		if !allowedFields[key] {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "不允许修改字段: " + key})
+			return
+		}
+	}
+
+	// 使用 GORM Updates 只更新传入的字段
+	if err := h.mediaService.UpdateFields(uint(id), updates); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "更新失败"})
+		return
+	}
+
+	updated, _ := h.mediaService.GetByID(uint(id))
+	c.JSON(http.StatusOK, updated)
+}
+
+// RefreshTMDBMeta 从 TMDB 刷新媒体元数据
+func (h *MediaHandler) RefreshTMDBMeta(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "无效的媒体 ID"})
+		return
+	}
+
+	media, err := h.mediaService.GetByID(uint(id))
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "媒体不存在"})
+		return
+	}
+
+	if h.exploreService == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "TMDB 服务不可用"})
+		return
+	}
+
+	// 根据媒体类型搜索 TMDB
+	var tmdbItem *service.TmdbHotShow
+	switch media.Type {
+	case "movie":
+		tmdbItem, err = h.exploreService.SearchTmdbMovieByTitle(media.Title)
+	case "show":
+		tmdbItem, err = h.exploreService.SearchTmdbTVByTitle(media.Title)
+	default:
+		c.JSON(http.StatusBadRequest, gin.H{"error": "不支持的媒体类型，仅电影和剧集支持 TMDB 匹配"})
+		return
+	}
+
+	if err != nil {
+		if errors.Is(err, service.ErrTmdbNotConfigured) {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "TMDB API 未配置"})
+			return
+		}
+		c.JSON(http.StatusNotFound, gin.H{"error": "TMDB 匹配失败: " + err.Error()})
+		return
+	}
+
+	// 更新媒体记录中的 TMDB 元数据
+	releaseDate, _ := time.Parse("2006-01-02", tmdbItem.FirstAirDate)
+	updates := map[string]interface{}{
+		"title":       tmdbItem.Title,
+		"overview":    tmdbItem.Overview,
+		"poster_path": tmdbItem.PosterURL,
+		"tmdb_id":     tmdbItem.TmdbID,
+		"rating":      tmdbItem.VoteAverage,
+		"vote_count":  tmdbItem.VoteCount,
+		"status":      "matched",
+	}
+	if tmdbItem.BackdropURL != "" {
+		updates["backdrop_path"] = tmdbItem.BackdropURL
+	}
+	if !releaseDate.IsZero() {
+		updates["release_date"] = releaseDate
+	}
+
+	if err := h.mediaService.UpdateFields(uint(id), updates); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "更新媒体元数据失败"})
+		return
+	}
+
+	updated, _ := h.mediaService.GetByID(uint(id))
+	c.JSON(http.StatusOK, updated)
 }
 
 // Delete 删除媒体

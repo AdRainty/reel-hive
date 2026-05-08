@@ -20,15 +20,6 @@ interface MikanRSSResponse {
   items: MikanItem[]
 }
 
-// 格式化文件大小
-function formatFileSize(bytes: number): string {
-  if (bytes === 0) return ''
-  const k = 1024
-  const sizes = ['B', 'KB', 'MB', 'GB']
-  const i = Math.floor(Math.log(bytes) / Math.log(k))
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i]
-}
-
 // 格式化时间
 function formatTime(ts: number): string {
   if (!ts) return ''

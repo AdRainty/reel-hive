@@ -10,6 +10,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/reelhive/reelhive/internal/config"
+	"github.com/reelhive/reelhive/internal/model"
 )
 
 // ErrTmdbNotConfigured TMDB API 未配置
@@ -327,6 +328,130 @@ func (s *ExploreService) GetTmdbTVGenres() ([]TmdbGenre, error) {
 	return raw.Genres, nil
 }
 
+// SearchTmdbTVByTitle 根据标题搜索 TMDB 剧集，返回最佳匹配
+func (s *ExploreService) SearchTmdbTVByTitle(title string) (*TmdbHotShow, error) {
+	if s.getAPIKey() == "" {
+		return nil, ErrTmdbNotConfigured
+	}
+
+	params := url.Values{}
+	params.Set("api_key", s.getAPIKey())
+	params.Set("language", "zh-CN")
+	params.Set("query", title)
+	params.Set("page", "1")
+
+	resp, err := s.httpClient.Get("https://api.themoviedb.org/3/search/tv?" + params.Encode())
+	if err != nil {
+		return nil, fmt.Errorf("tmdb search request failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("tmdb search api returned status %d", resp.StatusCode)
+	}
+
+	var raw struct {
+		Results []struct {
+			ID           int     `json:"id"`
+			Name         string  `json:"name"`
+			Overview     string  `json:"overview"`
+			PosterPath   string  `json:"poster_path"`
+			BackdropPath string  `json:"backdrop_path"`
+			FirstAirDate string  `json:"first_air_date"`
+			VoteAverage  float64 `json:"vote_average"`
+			VoteCount    int     `json:"vote_count"`
+		} `json:"results"`
+	}
+
+	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
+		return nil, fmt.Errorf("failed to decode search response: %w", err)
+	}
+
+	if len(raw.Results) == 0 {
+		return nil, fmt.Errorf("未找到匹配的 TMDB 剧集")
+	}
+
+	r := raw.Results[0]
+	item := &TmdbHotShow{
+		TmdbID:       r.ID,
+		Title:        r.Name,
+		Overview:     r.Overview,
+		FirstAirDate: r.FirstAirDate,
+		VoteAverage:  r.VoteAverage,
+		VoteCount:    r.VoteCount,
+	}
+	if r.PosterPath != "" {
+		item.PosterURL = "https://image.tmdb.org/t/p/w500" + r.PosterPath
+	}
+	if r.BackdropPath != "" {
+		item.BackdropURL = "https://image.tmdb.org/t/p/w1280" + r.BackdropPath
+	}
+
+	return item, nil
+}
+
+// SearchTmdbMovieByTitle 根据标题搜索 TMDB 电影，返回最佳匹配
+func (s *ExploreService) SearchTmdbMovieByTitle(title string) (*TmdbHotShow, error) {
+	if s.getAPIKey() == "" {
+		return nil, ErrTmdbNotConfigured
+	}
+
+	params := url.Values{}
+	params.Set("api_key", s.getAPIKey())
+	params.Set("language", "zh-CN")
+	params.Set("query", title)
+	params.Set("page", "1")
+
+	resp, err := s.httpClient.Get("https://api.themoviedb.org/3/search/movie?" + params.Encode())
+	if err != nil {
+		return nil, fmt.Errorf("tmdb search request failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("tmdb search api returned status %d", resp.StatusCode)
+	}
+
+	var raw struct {
+		Results []struct {
+			ID           int     `json:"id"`
+			Title        string  `json:"title"`
+			Overview     string  `json:"overview"`
+			PosterPath   string  `json:"poster_path"`
+			BackdropPath string  `json:"backdrop_path"`
+			ReleaseDate  string  `json:"release_date"`
+			VoteAverage  float64 `json:"vote_average"`
+			VoteCount    int     `json:"vote_count"`
+		} `json:"results"`
+	}
+
+	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
+		return nil, fmt.Errorf("failed to decode search response: %w", err)
+	}
+
+	if len(raw.Results) == 0 {
+		return nil, fmt.Errorf("未找到匹配的 TMDB 电影")
+	}
+
+	r := raw.Results[0]
+	item := &TmdbHotShow{
+		TmdbID:       r.ID,
+		Title:        r.Title,
+		Overview:     r.Overview,
+		FirstAirDate: r.ReleaseDate,
+		VoteAverage:  r.VoteAverage,
+		VoteCount:    r.VoteCount,
+	}
+	if r.PosterPath != "" {
+		item.PosterURL = "https://image.tmdb.org/t/p/w500" + r.PosterPath
+	}
+	if r.BackdropPath != "" {
+		item.BackdropURL = "https://image.tmdb.org/t/p/w1280" + r.BackdropPath
+	}
+
+	return item, nil
+}
+
 // DiscoverTmdbShows 搜索/发现 TMDB 剧集
 func (s *ExploreService) DiscoverTmdbShows(query, language string, genreID, year, page, pageSize int) (*TmdbHotShowsResponse, error) {
 	if s.getAPIKey() == "" {
@@ -427,4 +552,97 @@ func (s *ExploreService) DiscoverTmdbShows(query, language string, genreID, year
 		PageSize:   pageSize,
 		TotalPages: raw.TotalPages,
 	}, nil
+}
+
+// MatchResult 单条匹配结果
+type MatchResult struct {
+	MediaID  uint   `json:"media_id"`
+	Title    string `json:"title"`
+	TmdbID   int    `json:"tmdb_id,omitempty"`
+	NewTitle string `json:"new_title,omitempty"`
+	Status   string `json:"status"` // matched, failed
+	Error    string `json:"error,omitempty"`
+}
+
+// BatchMatchPendingMedia 批量匹配 pending 状态的媒体与 TMDB 数据
+func (s *ExploreService) BatchMatchPendingMedia(limit int) ([]MatchResult, error) {
+	if s.getAPIKey() == "" {
+		return nil, ErrTmdbNotConfigured
+	}
+
+	if s.db == nil {
+		return nil, fmt.Errorf("数据库不可用")
+	}
+
+	var pending []struct {
+		ID    uint   `gorm:"column:id"`
+		Title string `gorm:"column:title"`
+		Type  string `gorm:"column:type"`
+	}
+	query := s.db.Table("media").
+		Select("id, title, type").
+		Where("status = ? AND (type = ? OR type = ?)", "pending", "movie", "show").
+		Where("deleted_at IS NULL").
+		Order("created_at ASC")
+	if limit > 0 {
+		query = query.Limit(limit)
+	}
+	if err := query.Find(&pending).Error; err != nil {
+		return nil, fmt.Errorf("查询待匹配媒体失败: %w", err)
+	}
+
+	results := make([]MatchResult, 0, len(pending))
+	for _, m := range pending {
+		mr := MatchResult{MediaID: m.ID, Title: m.Title}
+
+		var tmdbItem *TmdbHotShow
+		var err error
+		switch m.Type {
+		case "movie":
+			tmdbItem, err = s.SearchTmdbMovieByTitle(m.Title)
+		case "show":
+			tmdbItem, err = s.SearchTmdbTVByTitle(m.Title)
+		default:
+			mr.Status = "failed"
+			mr.Error = "不支持的媒体类型"
+			results = append(results, mr)
+			continue
+		}
+
+		if err != nil {
+			mr.Status = "failed"
+			mr.Error = err.Error()
+			results = append(results, mr)
+			continue
+		}
+
+		releaseDate, _ := time.Parse("2006-01-02", tmdbItem.FirstAirDate)
+		updates := map[string]interface{}{
+			"title":       tmdbItem.Title,
+			"overview":    tmdbItem.Overview,
+			"poster_path": tmdbItem.PosterURL,
+			"tmdb_id":     tmdbItem.TmdbID,
+			"rating":      tmdbItem.VoteAverage,
+			"vote_count":  tmdbItem.VoteCount,
+			"status":      "matched",
+		}
+		if tmdbItem.BackdropURL != "" {
+			updates["backdrop_path"] = tmdbItem.BackdropURL
+		}
+		if !releaseDate.IsZero() {
+			updates["release_date"] = releaseDate
+		}
+
+		if err := s.db.Model(&model.Media{}).Where("id = ?", m.ID).Updates(updates).Error; err != nil {
+			mr.Status = "failed"
+			mr.Error = "数据库更新失败: " + err.Error()
+		} else {
+			mr.Status = "matched"
+			mr.TmdbID = tmdbItem.TmdbID
+			mr.NewTitle = tmdbItem.Title
+		}
+
+		results = append(results, mr)
+	}
+	return results, nil
 }

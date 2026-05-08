@@ -66,6 +66,17 @@ func (h *ScanHandler) ListScanTasks(c *gin.Context) {
 	c.JSON(http.StatusOK, tasks)
 }
 
+// ClearCompletedTasks 清除已完成/失败的扫描历史记录
+func (h *ScanHandler) ClearCompletedTasks(c *gin.Context) {
+	deleted, err := h.scannerService.ClearCompletedTasks()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "清除失败"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "已清除", "deleted": deleted})
+}
+
 // DirEntry 目录条目
 type DirEntry struct {
 	Name  string `json:"name"`
