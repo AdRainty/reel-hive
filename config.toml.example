@@ -28,5 +28,7 @@ api_key = ""
 
 # 蜜柑计划 RSS 配置（用于番剧订阅）
 # 在 https://mikanani.me/ 登录后从「我的订阅」获取 RSS Token
+# proxy 为可选，如果直连超时可配置 HTTP 代理
 [mikan]
 rss_token = ""
+# proxy = "http://127.0.0.1:7890"

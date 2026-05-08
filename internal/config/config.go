@@ -50,6 +50,7 @@ type MediaPathsConfig struct {
 // MikanConfig 蜜柑计划 RSS 配置
 type MikanConfig struct {
 	RSSToken string `toml:"rss_token"` // 个人订阅 RSS Token
+	Proxy    string `toml:"proxy"`     // HTTP 代理地址，如 http://127.0.0.1:7890
 }
 
 // TMDBConfig TMDB API 配置
@@ -156,6 +157,9 @@ func Load() (*Config, error) {
 	}
 	if token := os.Getenv("MIKAN_RSS_TOKEN"); token != "" {
 		cfg.Mikan.RSSToken = token
+	}
+	if proxy := os.Getenv("MIKAN_PROXY"); proxy != "" {
+		cfg.Mikan.Proxy = proxy
 	}
 
 	return cfg, nil

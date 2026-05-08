@@ -4,6 +4,7 @@ import (
 	"encoding/xml"
 	"fmt"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -14,18 +15,18 @@ import (
 
 // MikanItem 蜜柑计划 RSS 条目
 type MikanItem struct {
-	Title         string `json:"title"`          // 原始标题
-	AnimeName     string `json:"anime_name"`     // 番剧名
-	Episode       string `json:"episode"`        // 集数
-	Subgroup      string `json:"subgroup"`       // 字幕组
-	Resolution    string `json:"resolution"`     // 分辨率
-	MagnetLink    string `json:"magnet_link"`    // 磁力链接
-	TorrentURL    string `json:"torrent_url"`    // BT 种子下载地址
-	FileSize      string `json:"file_size"`      // 文件大小
-	FileSizeBytes int64  `json:"file_size_bytes"` // 文件大小（字节）
-	PubDate       string `json:"pub_date"`       // 发布时间
-	PubTimestamp  int64  `json:"pub_timestamp"`  // 发布时间戳
-	Guid          string `json:"guid"`           // 唯一标识
+	Title         string `json:"title"`
+	AnimeName     string `json:"anime_name"`
+	Episode       string `json:"episode"`
+	Subgroup      string `json:"subgroup"`
+	Resolution    string `json:"resolution"`
+	MagnetLink    string `json:"magnet_link"`
+	TorrentURL    string `json:"torrent_url"`
+	FileSize      string `json:"file_size"`
+	FileSizeBytes int64  `json:"file_size_bytes"`
+	PubDate       string `json:"pub_date"`
+	PubTimestamp  int64  `json:"pub_timestamp"`
+	Guid          string `json:"guid"`
 }
 
 // MikanRSSResponse 蜜柑 RSS 响应
@@ -38,15 +39,33 @@ type MikanRSSResponse struct {
 // MikanService 蜜柑计划 RSS 服务
 type MikanService struct {
 	rssToken   string
+	proxyURL   string
 	httpClient *http.Client
 }
 
 // NewMikanService 创建蜜柑服务
 func NewMikanService(cfg *config.Config) *MikanService {
+	transport := &http.Transport{
+		// 连接超时
+		ResponseHeaderTimeout: 30 * time.Second,
+		// TLS 握手超时
+		TLSHandshakeTimeout: 10 * time.Second,
+	}
+
+	// 如果配置了代理
+	if cfg.Mikan.Proxy != "" {
+		proxyURL, err := url.Parse(cfg.Mikan.Proxy)
+		if err == nil {
+			transport.Proxy = http.ProxyURL(proxyURL)
+		}
+	}
+
 	return &MikanService{
 		rssToken: cfg.Mikan.RSSToken,
+		proxyURL: cfg.Mikan.Proxy,
 		httpClient: &http.Client{
-			Timeout: 15 * time.Second,
+			Timeout:   45 * time.Second,
+			Transport: transport,
 		},
 	}
 }
@@ -64,7 +83,6 @@ func parseAnimeTitle(title string) (animeName, episode, subgroup, resolution str
 		animeName = strings.TrimSpace(matches[2])
 		episode = matches[3]
 
-		// 分辨率可能在多种位置
 		if len(matches) >= 5 && matches[4] != "" {
 			resolution = matches[4]
 		}
@@ -73,19 +91,16 @@ func parseAnimeTitle(title string) (animeName, episode, subgroup, resolution str
 				resolution = matches[5]
 			}
 		}
-
 		return
 	}
 
-	// 回退方案：简化解析
-	// 尝试 [字幕组] 番剧名 - 第N话 的格式
+	// 回退方案：简化解析 [字幕组] 番剧名 - 第N话
 	re2 := regexp.MustCompile(`\[(.+?)\]\s*(.+?)\s*-\s*第(\d+)\s*[话集]`)
 	matches2 := re2.FindStringSubmatch(title)
 	if len(matches2) >= 4 {
 		return strings.TrimSpace(matches2[2]), matches2[3], strings.TrimSpace(matches2[1]), ""
 	}
 
-	// 最后回退：直接使用原始标题
 	return title, "", "", ""
 }
 
@@ -106,7 +121,6 @@ func parseFileSizeBytes(desc string, encLength string) int64 {
 			return n
 		}
 	}
-	// 尝试从描述中解析
 	re := regexp.MustCompile(`(\d+(?:\.\d+)?)\s*(GB|MB|KB|B)`)
 	m := re.FindStringSubmatch(desc)
 	if len(m) >= 3 {
@@ -125,6 +139,49 @@ func parseFileSizeBytes(desc string, encLength string) int64 {
 	return 0
 }
 
+// doRequestWithRetry 执行 HTTP 请求，失败时自动重试
+func (s *MikanService) doRequestWithRetry(rssURL string) (*http.Response, error) {
+	var lastErr error
+	retries := 3
+	backoff := 2 * time.Second
+
+	for i := 0; i < retries; i++ {
+		if i > 0 {
+			time.Sleep(backoff)
+			backoff *= 2 // 指数退避
+		}
+
+		req, err := http.NewRequest("GET", rssURL, nil)
+		if err != nil {
+			return nil, fmt.Errorf("创建请求失败: %w", err)
+		}
+
+		// 设置 User-Agent，避免被反爬
+		req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+		req.Header.Set("Accept", "application/rss+xml, application/xml, text/xml, */*")
+
+		resp, err := s.httpClient.Do(req)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+
+		// 非 5xx 状态码不重试
+		if resp.StatusCode >= 500 {
+			resp.Body.Close()
+			lastErr = fmt.Errorf("蜜柑服务器返回错误状态 %d", resp.StatusCode)
+			continue
+		}
+
+		return resp, nil
+	}
+
+	if lastErr != nil {
+		return nil, lastErr
+	}
+	return nil, fmt.Errorf("请求失败，已重试 %d 次", retries)
+}
+
 // FetchRSS 获取并解析蜜柑计划 RSS
 func (s *MikanService) FetchRSS() (*MikanRSSResponse, error) {
 	if s.rssToken == "" {
@@ -133,14 +190,28 @@ func (s *MikanService) FetchRSS() (*MikanRSSResponse, error) {
 
 	rssURL := fmt.Sprintf("https://mikanani.me/RSS/MyBangumi?token=%s", s.rssToken)
 
-	resp, err := s.httpClient.Get(rssURL)
+	resp, err := s.doRequestWithRetry(rssURL)
 	if err != nil {
-		return nil, fmt.Errorf("fetch mikan rss failed: %w", err)
+		// 将英文错误转换为中文提示
+		errStr := err.Error()
+		if strings.Contains(errStr, "timeout") || strings.Contains(errStr, "deadline exceeded") {
+			return nil, fmt.Errorf("连接蜜柑服务器超时，请检查网络或尝试配置代理")
+		}
+		if strings.Contains(errStr, "no such host") || strings.Contains(errStr, "DNS") {
+			return nil, fmt.Errorf("无法解析蜜柑服务器域名，请检查 DNS 设置")
+		}
+		if strings.Contains(errStr, "connection refused") {
+			return nil, fmt.Errorf("蜜柑服务器拒绝连接")
+		}
+		return nil, fmt.Errorf("获取蜜柑 RSS 失败: %s", errStr)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("mikan rss returned status %d", resp.StatusCode)
+		if resp.StatusCode == 403 || resp.StatusCode == 401 {
+			return nil, fmt.Errorf("蜜柑 RSS Token 无效或已过期")
+		}
+		return nil, fmt.Errorf("蜜柑服务器返回状态 %d", resp.StatusCode)
 	}
 
 	// 解析 RSS XML
@@ -169,7 +240,7 @@ func (s *MikanService) FetchRSS() (*MikanRSSResponse, error) {
 	}
 
 	if err := xml.NewDecoder(resp.Body).Decode(&rss); err != nil {
-		return nil, fmt.Errorf("parse mikan rss failed: %w", err)
+		return nil, fmt.Errorf("解析蜜柑 RSS 数据失败: %w", err)
 	}
 
 	// 转换为结构化数据
@@ -179,7 +250,6 @@ func (s *MikanService) FetchRSS() (*MikanRSSResponse, error) {
 		fileSize := parseFileSize(raw.Description)
 		fileSizeBytes := parseFileSizeBytes(raw.Description, raw.Enclosure.Length)
 
-		// 解析发布时间
 		var pubTimestamp int64
 		pubDate := raw.PubDate
 		if pubDate == "" {
@@ -191,7 +261,6 @@ func (s *MikanService) FetchRSS() (*MikanRSSResponse, error) {
 			pubTimestamp = t.Unix()
 		}
 
-		// 如果没有磁力链接，用 enclosure URL 作为下载地址
 		magnetLink := raw.Torrent.Link
 		torrentURL := raw.Enclosure.URL
 
