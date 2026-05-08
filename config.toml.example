@@ -20,3 +20,8 @@ movies = "./data/media/movies"
 tvshows = "./data/media/tvshows"
 music = "./data/media/musics"
 photos = "./data/media/photos"
+
+# TMDB API 配置（用于探索发现频道）
+# 获取 API Key: https://www.themoviedb.org/settings/api
+[tmdb]
+api_key = ""
