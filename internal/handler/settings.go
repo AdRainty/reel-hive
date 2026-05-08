@@ -42,9 +42,9 @@ func (h *SettingsHandler) Update(c *gin.Context) {
 
 	// 只允许写入已知的 key
 	allowed := map[string]bool{
-		"tmdb_api_key":   true,
+		"tmdb_api_key":    true,
 		"mikan_rss_token": true,
-		"mikan_proxy":    true,
+		"mikan_proxy":     true,
 	}
 
 	for key := range req {

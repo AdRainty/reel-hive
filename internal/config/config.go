@@ -34,9 +34,9 @@ type DatabaseConfig struct {
 
 // MediaConfig 媒体存储配置
 type MediaConfig struct {
-	StoragePath string            `toml:"storage_path"` // 根存储路径
-	CachePath   string            `toml:"cache_path"`
-	Paths       MediaPathsConfig  `toml:"paths"` // 各类型媒体子路径
+	StoragePath string           `toml:"storage_path"` // 根存储路径
+	CachePath   string           `toml:"cache_path"`
+	Paths       MediaPathsConfig `toml:"paths"` // 各类型媒体子路径
 }
 
 // MediaPathsConfig 各类型媒体存储子目录

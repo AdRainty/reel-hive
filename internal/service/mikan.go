@@ -40,8 +40,8 @@ type MikanRSSResponse struct {
 
 // MikanService 蜜柑计划 RSS 服务
 type MikanService struct {
-	rssToken   string     // config.toml 兜底值
-	proxyURL   string     // config.toml 兜底值
+	rssToken   string // config.toml 兜底值
+	proxyURL   string // config.toml 兜底值
 	db         *gorm.DB
 	httpClient *http.Client
 }

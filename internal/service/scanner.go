@@ -206,10 +206,10 @@ func IsKnownMediaType(mediaType string) bool {
 func (s *ScannerService) updateTask(taskID uint, status string, total, processed int, errMsg string) {
 	now := time.Now()
 	updates := map[string]interface{}{
-		"status":     status,
-		"total":      total,
-		"processed":  processed,
-		"error":      errMsg,
+		"status":      status,
+		"total":       total,
+		"processed":   processed,
+		"error":       errMsg,
 		"finished_at": &now,
 	}
 	s.db.Model(&model.ScanTask{}).Where("id = ?", taskID).Updates(updates)

@@ -24,11 +24,11 @@ func NewMediaService(db *gorm.DB) *MediaService {
 
 // ListQuery 媒体列表查询参数
 type ListQuery struct {
-	Type         string `form:"type"`          // 按类型过滤
-	Unclassified bool   `form:"unclassified"`  // 只显示未分类（type=unknown）
-	Genre        string `form:"genre"`         // 按分类过滤（LIKE 匹配）
-	Year         int    `form:"year"`          // 按发行年份过滤
-	WatchStatus  string `form:"watch_status"`  // 按观看状态过滤
+	Type         string `form:"type"`         // 按类型过滤
+	Unclassified bool   `form:"unclassified"` // 只显示未分类（type=unknown）
+	Genre        string `form:"genre"`        // 按分类过滤（LIKE 匹配）
+	Year         int    `form:"year"`         // 按发行年份过滤
+	WatchStatus  string `form:"watch_status"` // 按观看状态过滤
 	Page         int    `form:"page"`
 	PageSize     int    `form:"page_size"`
 }

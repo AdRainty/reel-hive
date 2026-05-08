@@ -62,8 +62,8 @@ type TmdbHotShowsResponse struct {
 
 // ExploreService 探索发现服务
 type ExploreService struct {
-	apiKey  string
-	db      *gorm.DB
+	apiKey     string
+	db         *gorm.DB
 	httpClient *http.Client
 }
 
@@ -200,16 +200,16 @@ func (s *ExploreService) GetTmdbShowDetail(tmdbID int) (*TmdbShowDetail, error) 
 	}
 
 	var raw struct {
-		ID           int    `json:"id"`
-		Name         string `json:"name"`
-		OriginalName string `json:"original_name"`
-		Overview     string `json:"overview"`
-		Tagline      string `json:"tagline"`
-		PosterPath   string `json:"poster_path"`
-		BackdropPath string `json:"backdrop_path"`
-		FirstAirDate string `json:"first_air_date"`
-		LastAirDate  string `json:"last_air_date"`
-		Status       string `json:"status"`
+		ID           int     `json:"id"`
+		Name         string  `json:"name"`
+		OriginalName string  `json:"original_name"`
+		Overview     string  `json:"overview"`
+		Tagline      string  `json:"tagline"`
+		PosterPath   string  `json:"poster_path"`
+		BackdropPath string  `json:"backdrop_path"`
+		FirstAirDate string  `json:"first_air_date"`
+		LastAirDate  string  `json:"last_air_date"`
+		Status       string  `json:"status"`
 		VoteAverage  float64 `json:"vote_average"`
 		VoteCount    int     `json:"vote_count"`
 		Seasons      []struct {
@@ -631,20 +631,19 @@ func (s *ExploreService) BatchMatchPendingMedia(limit int) ([]MatchResult, error
 			updates["backdrop_path"] = tmdbItem.BackdropURL
 		}
 		if !releaseDate.IsZero() {
-				updates["release_date"] = releaseDate
-			}
+			updates["release_date"] = releaseDate
+		}
 
-			// 获取额外元数据：分类、演员、时长
-			enrich := s.GetTmdbEnrichment(tmdbItem.TmdbID, m.Type)
-			if enrich.Genres != "" {
-				updates["genres"] = enrich.Genres
-			}
-			if enrich.Cast != "" {
-				updates["cast"] = enrich.Cast
-			}
-			if enrich.Runtime > 0 {
-				updates["duration"] = enrich.Runtime
-			}
+		// 获取额外元数据：分类、演员、时长
+		enrich := s.GetTmdbEnrichment(tmdbItem.TmdbID, m.Type)
+		if enrich.Genres != "" {
+			updates["genres"] = enrich.Genres
+		}
+		if enrich.Cast != "" {
+			updates["cast"] = enrich.Cast
+		}
+		if enrich.Runtime > 0 {
+			updates["duration"] = enrich.Runtime
 		}
 
 		if err := s.db.Model(&model.Media{}).Where("id = ?", m.ID).Updates(updates).Error; err != nil {
@@ -1036,21 +1035,21 @@ func (s *ExploreService) GetTmdbMovieDetail(tmdbID int) (*TmdbMovieDetail, error
 	}
 
 	var raw struct {
-		ID           int    `json:"id"`
-		Title        string `json:"title"`
-		OriginalTitle string `json:"original_title"`
-		Overview     string `json:"overview"`
-		Tagline      string `json:"tagline"`
-		PosterPath   string `json:"poster_path"`
-		BackdropPath string `json:"backdrop_path"`
-		ReleaseDate  string `json:"release_date"`
-		Status       string `json:"status"`
-		VoteAverage  float64 `json:"vote_average"`
-		VoteCount    int     `json:"vote_count"`
-		Runtime      int     `json:"runtime"`
-		Budget       int64   `json:"budget"`
-		Revenue      int64   `json:"revenue"`
-		Genres       []struct {
+		ID            int     `json:"id"`
+		Title         string  `json:"title"`
+		OriginalTitle string  `json:"original_title"`
+		Overview      string  `json:"overview"`
+		Tagline       string  `json:"tagline"`
+		PosterPath    string  `json:"poster_path"`
+		BackdropPath  string  `json:"backdrop_path"`
+		ReleaseDate   string  `json:"release_date"`
+		Status        string  `json:"status"`
+		VoteAverage   float64 `json:"vote_average"`
+		VoteCount     int     `json:"vote_count"`
+		Runtime       int     `json:"runtime"`
+		Budget        int64   `json:"budget"`
+		Revenue       int64   `json:"revenue"`
+		Genres        []struct {
 			Name string `json:"name"`
 		} `json:"genres"`
 		Credits struct {
