@@ -26,6 +26,9 @@ func NewMediaService(db *gorm.DB) *MediaService {
 type ListQuery struct {
 	Type         string `form:"type"`          // 按类型过滤
 	Unclassified bool   `form:"unclassified"`  // 只显示未分类（type=unknown）
+	Genre        string `form:"genre"`         // 按分类过滤（LIKE 匹配）
+	Year         int    `form:"year"`          // 按发行年份过滤
+	WatchStatus  string `form:"watch_status"`  // 按观看状态过滤
 	Page         int    `form:"page"`
 	PageSize     int    `form:"page_size"`
 }
@@ -50,6 +53,21 @@ func (s *MediaService) List(q ListQuery) (*model.MediaListResponse, error) {
 	} else if q.Type != "" {
 		// 按类型过滤
 		query = query.Where("type = ?", q.Type)
+	}
+
+	// 按分类过滤（LIKE 匹配 genres 字段）
+	if q.Genre != "" {
+		query = query.Where("genres LIKE ?", "%"+q.Genre+"%")
+	}
+
+	// 按发行年份过滤
+	if q.Year > 0 {
+		query = query.Where("strftime('%Y', release_date) = ?", fmt.Sprintf("%04d", q.Year))
+	}
+
+	// 按观看状态过滤
+	if q.WatchStatus != "" {
+		query = query.Where("watch_status = ?", q.WatchStatus)
 	}
 
 	var total int64

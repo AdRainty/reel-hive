@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -630,7 +631,20 @@ func (s *ExploreService) BatchMatchPendingMedia(limit int) ([]MatchResult, error
 			updates["backdrop_path"] = tmdbItem.BackdropURL
 		}
 		if !releaseDate.IsZero() {
-			updates["release_date"] = releaseDate
+				updates["release_date"] = releaseDate
+			}
+
+			// 获取额外元数据：分类、演员、时长
+			enrich := s.GetTmdbEnrichment(tmdbItem.TmdbID, m.Type)
+			if enrich.Genres != "" {
+				updates["genres"] = enrich.Genres
+			}
+			if enrich.Cast != "" {
+				updates["cast"] = enrich.Cast
+			}
+			if enrich.Runtime > 0 {
+				updates["duration"] = enrich.Runtime
+			}
 		}
 
 		if err := s.db.Model(&model.Media{}).Where("id = ?", m.ID).Updates(updates).Error; err != nil {
@@ -1090,4 +1104,37 @@ func (s *ExploreService) GetTmdbMovieDetail(tmdbID int) (*TmdbMovieDetail, error
 	}
 
 	return detail, nil
+}
+
+// tmdbEnrichment holds extra fields from TMDB detail API
+type tmdbEnrichment struct {
+	Genres  string
+	Cast    string
+	Runtime int
+}
+
+// GetTmdbEnrichment fetches cast, genres, and runtime from TMDB detail
+func (s *ExploreService) GetTmdbEnrichment(tmdbID int, mediaType string) *tmdbEnrichment {
+	result := &tmdbEnrichment{}
+
+	switch mediaType {
+	case "movie":
+		detail, err := s.GetTmdbMovieDetail(tmdbID)
+		if err != nil {
+			return result
+		}
+		result.Genres = strings.Join(detail.Genres, ",")
+		result.Cast = strings.Join(detail.Cast, ",")
+		result.Runtime = detail.Runtime * 60 // convert minutes to seconds
+	case "show":
+		detail, err := s.GetTmdbShowDetail(tmdbID)
+		if err != nil {
+			return result
+		}
+		result.Genres = strings.Join(detail.Genres, ",")
+		result.Cast = strings.Join(detail.Cast, ",")
+		result.Runtime = 0 // TV shows don't have a single runtime
+	}
+
+	return result
 }

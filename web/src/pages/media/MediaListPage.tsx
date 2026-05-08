@@ -11,6 +11,8 @@ interface Media {
   backdrop_path: string
   rating: number
   release_date: string | null
+  genres: string
+  watch_status: string
 }
 
 // 列表响应
@@ -37,13 +39,46 @@ const typeLabels: Record<string, string> = {
   photo: '照片',
 }
 
+const genreOptions = [
+  '动作', '冒险', '动画', '喜剧', '犯罪',
+  '纪录', '剧情', '家庭', '奇幻', '历史',
+  '恐怖', '音乐', '悬疑', '爱情', '科幻',
+  '电视电影', '惊悚', '战争', '西部',
+]
+
+const watchStatusOptions = [
+  { label: '全部', value: '' },
+  { label: '未看', value: 'unwatched' },
+  { label: '在看', value: 'watching' },
+  { label: '已看', value: 'watched' },
+]
+
+const watchStatusBadge: Record<string, { text: string; color: string }> = {
+  unwatched: { text: '未看', color: 'bg-gray-500/80' },
+  watching: { text: '在看', color: 'bg-blue-500/80' },
+  watched: { text: '已看', color: 'bg-green-500/80' },
+}
+
+const currentYear = new Date().getFullYear()
+const yearOptions = Array.from({ length: 30 }, (_, i) => ({
+  label: String(currentYear - i),
+  value: String(currentYear - i),
+}))
+
 export default function MediaListPage() {
   const location = useLocation()
   const [mediaList, setMediaList] = useState<Media[]>([])
   const [loading, setLoading] = useState(true)
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
+  const [totalResults, setTotalResults] = useState(0)
   const [error, setError] = useState('')
+
+  // 筛选
+  const [genre, setGenre] = useState('')
+  const [year, setYear] = useState('')
+  const [watchStatus, setWatchStatus] = useState('')
+  const hasFilters = genre !== '' || year !== '' || watchStatus !== ''
 
   // 根据当前路由路径自动确定类型
   const pathToType: Record<string, string> = {
@@ -55,7 +90,6 @@ export default function MediaListPage() {
   }
   const [filterType, setFilterType] = useState(pathToType[location.pathname] || '')
 
-  // 判断是否为未分类视图
   const isUnclassified = filterType === 'unknown'
 
   // 路由变化时自动更新筛选类型
@@ -75,12 +109,14 @@ export default function MediaListPage() {
         page: String(p),
         page_size: '20',
       })
-      // 未分类使用 unclassified 参数
       if (type === 'unknown') {
         params.set('unclassified', 'true')
       } else if (type) {
         params.set('type', type)
       }
+      if (genre) params.set('genre', genre)
+      if (year) params.set('year', year)
+      if (watchStatus) params.set('watch_status', watchStatus)
 
       const res = await fetch(`/api/v1/media?${params}`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -94,6 +130,7 @@ export default function MediaListPage() {
       const data: MediaListResponse = await res.json()
       setMediaList(data.items)
       setTotalPages(data.total_pages)
+      setTotalResults(data.total)
       setPage(data.page)
     } catch {
       setError('网络错误')
@@ -106,13 +143,79 @@ export default function MediaListPage() {
     fetchMedia(1, filterType)
   }, [filterType])
 
+  // 筛选条件变化时重新查询
+  useEffect(() => {
+    fetchMedia(1, filterType)
+  }, [genre, year, watchStatus])
+
+  const clearFilters = () => {
+    setGenre('')
+    setYear('')
+    setWatchStatus('')
+  }
+
   return (
     <div>
       {/* 页头 */}
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-text-primary">
-          {isUnclassified ? '未分类媒体' : (typeLabels[filterType] ? `${typeLabels[filterType]}库` : '媒体库')}
-        </h1>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
+        <div>
+          <h1 className="text-2xl font-bold text-text-primary">
+            {isUnclassified
+              ? '未分类媒体'
+              : hasFilters
+                ? '筛选结果'
+                : typeLabels[filterType] ? `${typeLabels[filterType]}库` : '媒体库'}
+          </h1>
+          <p className="text-text-secondary mt-1 text-sm">
+            {hasFilters
+              ? `找到 ${totalResults} 个结果`
+              : '已扫描入库的本地媒体文件'}
+          </p>
+        </div>
+      </div>
+
+      {/* 筛选栏 */}
+      <div className="flex flex-wrap items-center gap-3 mb-6 pb-4 border-b border-border-color">
+        <select
+          value={genre}
+          onChange={(e) => setGenre(e.target.value)}
+          className="px-3 py-2 rounded-xl border border-border-color bg-bg-base text-text-primary text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/50"
+        >
+          <option value="">全部类型</option>
+          {genreOptions.map((g) => (
+            <option key={g} value={g}>{g}</option>
+          ))}
+        </select>
+
+        <select
+          value={year}
+          onChange={(e) => setYear(e.target.value)}
+          className="px-3 py-2 rounded-xl border border-border-color bg-bg-base text-text-primary text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/50"
+        >
+          <option value="">全部年份</option>
+          {yearOptions.map((y) => (
+            <option key={y.value} value={y.value}>{y.label}</option>
+          ))}
+        </select>
+
+        <select
+          value={watchStatus}
+          onChange={(e) => setWatchStatus(e.target.value)}
+          className="px-3 py-2 rounded-xl border border-border-color bg-bg-base text-text-primary text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/50"
+        >
+          {watchStatusOptions.map((s) => (
+            <option key={s.value} value={s.value}>{s.label}</option>
+          ))}
+        </select>
+
+        {hasFilters && (
+          <button
+            onClick={clearFilters}
+            className="px-3 py-2 rounded-xl text-sm text-text-secondary hover:text-text-primary hover:bg-bg-hover transition-colors"
+          >
+            清除筛选
+          </button>
+        )}
       </div>
 
       {/* 错误提示 */}
@@ -139,57 +242,72 @@ export default function MediaListPage() {
             <path d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z" />
           </svg>
           <p className="text-lg font-medium">
-            {isUnclassified ? '没有未分类的媒体文件' : '暂无媒体内容'}
+            {hasFilters ? '没有匹配的媒体' : isUnclassified ? '没有未分类的媒体文件' : '暂无媒体内容'}
           </p>
           <p className="text-sm mt-1">
-            {isUnclassified ? '扫描时无法识别类型的文件会显示在这里' : '请先添加媒体库路径并执行扫描'}
+            {hasFilters ? '请尝试其他筛选条件' : isUnclassified ? '扫描时无法识别类型的文件会显示在这里' : '请先添加媒体库路径并执行扫描'}
           </p>
         </div>
       ) : (
         <>
           {/* 媒体网格 */}
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-            {mediaList.map((item) => (
-              <Link
-                key={item.id}
-                to={`/media/${item.id}`}
-                className="group cursor-pointer"
-              >
-                {/* 海报 */}
-                <div className="relative aspect-[2/3] rounded-xl overflow-hidden bg-bg-hover">
-                  {item.poster_path ? (
-                    <img
-                      src={item.poster_path}
-                      alt={item.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-4xl">
-                      {typeIcons[item.type] || '📄'}
-                    </div>
-                  )}
-                  {/* 类型标签 */}
-                  <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/60 text-white text-xs">
-                    {typeLabels[item.type]}
-                  </span>
-                  {/* 评分 */}
-                  {item.rating > 0 && (
-                    <span className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded-md bg-black/60 text-white text-xs flex items-center gap-0.5">
-                      ⭐ {item.rating.toFixed(1)}
-                    </span>
-                  )}
-                </div>
-                {/* 标题 */}
-                <h3 className="mt-2 text-sm font-medium text-text-primary truncate group-hover:text-primary-500 transition-colors">
-                  {item.title}
-                </h3>
-                {item.release_date && (
-                  <p className="text-xs text-text-secondary mt-0.5">
-                    {new Date(item.release_date).getFullYear()}
-                  </p>
-                )}
-              </Link>
-            ))}
+            {mediaList.map((item) => {
+              const badge = watchStatusBadge[item.watch_status]
+              return (
+                <Link
+                  key={item.id}
+                  to={`/media/${item.id}`}
+                  className="group cursor-pointer"
+                >
+                  {/* 海报 */}
+                  <div className="relative aspect-[2/3] rounded-xl overflow-hidden bg-bg-hover">
+                    {item.poster_path ? (
+                      <img
+                        src={item.poster_path}
+                        alt={item.title}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-4xl">
+                        {typeIcons[item.type] || '📄'}
+                      </div>
+                    )}
+                    {/* TMDB 已匹配标签 */}
+                    {item.genres && (
+                      <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-primary-500/80 text-white text-xs">
+                        TMDB
+                      </span>
+                    )}
+                    {/* 观看状态 */}
+                    {badge && (
+                      <span className={`absolute top-2 right-2 px-2 py-0.5 rounded-md ${badge.color} text-white text-xs`}>
+                        {badge.text}
+                      </span>
+                    )}
+                    {/* 评分 */}
+                    {item.rating > 0 && (
+                      <span className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded-md bg-black/60 text-white text-xs flex items-center gap-0.5">
+                        ⭐ {item.rating.toFixed(1)}
+                      </span>
+                    )}
+                  </div>
+                  {/* 标题 */}
+                  <h3 className="mt-2 text-sm font-medium text-text-primary truncate group-hover:text-primary-500 transition-colors">
+                    {item.title}
+                  </h3>
+                  <div className="flex items-center gap-2 text-xs text-text-secondary mt-0.5">
+                    {item.release_date && (
+                      <span>{new Date(item.release_date).getFullYear()}</span>
+                    )}
+                    {item.release_date && item.genres && <span>·</span>}
+                    {item.genres && (
+                      <span className="truncate">{item.genres.split(',')[0]}</span>
+                    )}
+                  </div>
+                </Link>
+              )
+            })}
           </div>
 
           {/* 分页 */}

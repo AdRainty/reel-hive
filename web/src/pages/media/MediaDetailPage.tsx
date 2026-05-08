@@ -3,7 +3,6 @@ import { useParams, useNavigate } from 'react-router-dom'
 import CorrectInfoDialog from '../../components/CorrectInfoDialog'
 import { useAuth } from '../../context/AuthContext'
 
-// 媒体详情接口
 interface Media {
   id: number
   title: string
@@ -16,7 +15,11 @@ interface Media {
   duration: number
   release_date: string | null
   file_size: number
+  file_path: string
   tmdb_id: number
+  genres: string
+  cast: string
+  watch_status: string
   status: string
 }
 
@@ -27,15 +30,19 @@ const typeLabels: Record<string, string> = {
   photo: '照片',
 }
 
-// 格式化时长
+const watchStatusOptions = [
+  { label: '未看', value: 'unwatched' },
+  { label: '在看', value: 'watching' },
+  { label: '已看', value: 'watched' },
+]
+
 function formatDuration(seconds: number): string {
   const h = Math.floor(seconds / 3600)
   const m = Math.floor((seconds % 3600) / 60)
-  if (h > 0) return `${h}小时${m}分钟`
-  return `${m}分钟`
+  if (h > 0) return `${h} 小时 ${m} 分钟`
+  return `${m} 分钟`
 }
 
-// 格式化文件大小
 function formatFileSize(bytes: number): string {
   if (bytes === 0) return '0 B'
   const k = 1024
@@ -80,7 +87,6 @@ export default function MediaDetailPage() {
     fetchDetail()
   }, [id])
 
-  // 删除媒体
   const handleDelete = async () => {
     if (!confirm(`确定要删除「${media?.title}」吗？此操作不可撤销。`)) return
     setDeleting(true)
@@ -103,6 +109,24 @@ export default function MediaDetailPage() {
     }
   }
 
+  const handleWatchStatus = async (status: string) => {
+    try {
+      const token = localStorage.getItem('token')
+      const res = await fetch(`/api/v1/media/${id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ watch_status: status }),
+      })
+      if (res.ok) {
+        setMedia((prev) => prev ? { ...prev, watch_status: status } : prev)
+      }
+    } catch {
+      // 静默失败
+    }
+  }
 
   if (loading) {
     return (
@@ -128,6 +152,9 @@ export default function MediaDetailPage() {
       </div>
     )
   }
+
+  const castList = media.cast ? media.cast.split(',') : []
+  const genreList = media.genres ? media.genres.split(',') : []
 
   return (
     <div>
@@ -176,6 +203,26 @@ export default function MediaDetailPage() {
             )}
           </div>
 
+          {/* 观看状态切换 */}
+          <div className="flex items-center gap-2 mb-4">
+            <span className="text-sm text-text-secondary">观看状态：</span>
+            <div className="flex gap-1">
+              {watchStatusOptions.map((opt) => (
+                <button
+                  key={opt.value}
+                  onClick={() => handleWatchStatus(opt.value)}
+                  className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors ${
+                    media.watch_status === opt.value
+                      ? 'bg-primary-500 text-white'
+                      : 'bg-bg-hover text-text-secondary hover:text-text-primary'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* 评分和元数据 */}
           <div className="flex items-center gap-4 mb-6 text-sm text-text-secondary">
             {media.rating > 0 && (
@@ -191,8 +238,8 @@ export default function MediaDetailPage() {
             {media.file_size > 0 && <span>💾 {formatFileSize(media.file_size)}</span>}
           </div>
 
-          {/* 操作按钮：播放 + 手工修正 + 删除（同一排） */}
-          <div className="flex gap-3 mb-8">
+          {/* 操作按钮 */}
+          <div className="flex gap-3 mb-6">
             <button className="px-5 py-2.5 rounded-xl bg-primary-500 text-white font-medium hover:bg-primary-600 transition-colors flex items-center gap-2">
               <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
                 <path d="M8 5v14l11-7z" />
@@ -224,11 +271,46 @@ export default function MediaDetailPage() {
             )}
           </div>
 
+          {/* 分类标签 */}
+          {genreList.length > 0 && (
+            <div className="flex flex-wrap gap-2 mb-4">
+              {genreList.map((g) => (
+                <span key={g} className="px-2.5 py-1 rounded-lg bg-bg-hover text-text-secondary text-xs">
+                  {g}
+                </span>
+              ))}
+            </div>
+          )}
+
           {/* 简介 */}
           {media.overview && (
             <div className="mb-6">
               <h2 className="text-lg font-semibold text-text-primary mb-2">简介</h2>
               <p className="text-text-secondary leading-relaxed">{media.overview}</p>
+            </div>
+          )}
+
+          {/* 演员列表 */}
+          {castList.length > 0 && (
+            <div className="mb-6">
+              <h2 className="text-lg font-semibold text-text-primary mb-2">主要演员</h2>
+              <div className="flex flex-wrap gap-2">
+                {castList.map((actor) => (
+                  <span key={actor} className="px-3 py-1.5 rounded-lg bg-bg-hover text-text-secondary text-sm">
+                    {actor}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* 文件路径 */}
+          {media.file_path && (
+            <div className="mb-6">
+              <h2 className="text-lg font-semibold text-text-primary mb-2">文件路径</h2>
+              <p className="text-text-secondary text-sm font-mono bg-bg-hover rounded-lg px-3 py-2 break-all">
+                {media.file_path}
+              </p>
             </div>
           )}
 

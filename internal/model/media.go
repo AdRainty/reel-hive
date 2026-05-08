@@ -14,13 +14,16 @@ type Media struct {
 	Type         string         `gorm:"size:32;not null;index" json:"type"`         // movie, show, music, photo
 	PosterPath   string         `gorm:"size:512" json:"poster_path"`                // 海报路径
 	BackdropPath string         `gorm:"size:512" json:"backdrop_path"`              // 背景图路径
-	FilePath     string         `gorm:"size:1024;uniqueIndex;not null" json:"-"`   // 原始文件路径（不返回给前端）
+	FilePath     string         `gorm:"size:1024;uniqueIndex;not null" json:"file_path"`   // 原始文件路径
 	FileSize     int64          `json:"file_size"`                                  // 文件大小（字节）
 	Duration     int            `json:"duration"`                                   // 时长（秒），仅视频/音频有效
 	ReleaseDate  *time.Time     `json:"release_date"`                               // 发行日期
 	Rating       float64        `gorm:"default:0" json:"rating"`                    // 评分
 	VoteCount    int            `gorm:"default:0" json:"vote_count"`                // 评分数
 	TMDBID       int            `gorm:"index" json:"tmdb_id"`                      // TMDB ID
+	Genres       string         `gorm:"size:512" json:"genres"`                     // 分类标签，逗号分隔
+	Cast         string         `gorm:"type:text" json:"cast"`                      // 主要演员，逗号分隔
+	WatchStatus  string         `gorm:"size:32;default:unwatched" json:"watch_status"` // unwatched, watching, watched
 	Status       string         `gorm:"size:32;default:pending" json:"status"`      // pending, matched, failed
 	CreatedAt    time.Time      `json:"created_at"`
 	UpdatedAt    time.Time      `json:"updated_at"`

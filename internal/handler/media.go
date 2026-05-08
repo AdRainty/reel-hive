@@ -82,6 +82,8 @@ func (h *MediaHandler) Update(c *gin.Context) {
 		"title": true, "overview": true, "poster_path": true,
 		"backdrop_path": true, "release_date": true, "rating": true,
 		"vote_count": true, "tmdb_id": true, "status": true,
+			"genres": true, "cast": true, "watch_status": true,
+			"duration": true,
 	}
 
 	for key := range updates {
