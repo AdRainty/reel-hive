@@ -32,8 +32,7 @@ vendor/
 Thumbs.db
 
 # Config files with secrets
-config.yaml
-config.local.yaml
+config.toml
 
 # Logs
 *.log
