@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import CorrectInfoDialog from '../../components/CorrectInfoDialog'
+import { useAuth } from '../../context/AuthContext'
 
 // 媒体详情接口
 interface Media {
@@ -46,18 +47,14 @@ function formatFileSize(bytes: number): string {
 export default function MediaDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const { isAdmin } = useAuth()
   const [media, setMedia] = useState<Media | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [isAdmin, setIsAdmin] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [showCorrectDialog, setShowCorrectDialog] = useState(false)
 
   useEffect(() => {
-    // 检查是否管理员
-    const role = localStorage.getItem('role')
-    setIsAdmin(role === 'admin')
-
     const fetchDetail = async () => {
       setLoading(true)
       setError('')

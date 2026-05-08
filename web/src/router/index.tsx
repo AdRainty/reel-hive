@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate } from 'react-router-dom'
+import { createBrowserRouter } from 'react-router-dom'
 import { RouterProvider as _RouterProvider } from 'react-router-dom'
 import Layout from '../components/Layout'
 import HomePage from '../pages/Home'
@@ -14,15 +14,6 @@ import TmdbShowDetailPage from '../pages/explore/TmdbShowDetailPage'
 import TmdbMoviesPage from '../pages/explore/TmdbMoviesPage'
 import MikanPage from '../pages/explore/MikanPage'
 
-// 检查是否已登录的路由守卫
-function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const token = localStorage.getItem('token')
-  if (!token) {
-    return <Navigate to="/login" replace />
-  }
-  return <>{children}</>
-}
-
 // 路由配置
 const router = createBrowserRouter([
   {
@@ -31,11 +22,7 @@ const router = createBrowserRouter([
   },
   {
     path: '/',
-    element: (
-      <ProtectedRoute>
-        <Layout />
-      </ProtectedRoute>
-    ),
+    element: <Layout />,
     children: [
       {
         index: true,
