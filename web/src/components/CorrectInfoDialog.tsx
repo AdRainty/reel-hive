@@ -124,7 +124,6 @@ export default function CorrectInfoDialog({ media, mediaId, onClose, onSaved }: 
         },
         body: JSON.stringify({
           title: form.title,
-          type: form.type,
           overview: form.overview,
           rating: form.rating,
           release_date: form.release_date || null,
@@ -290,12 +289,13 @@ export default function CorrectInfoDialog({ media, mediaId, onClose, onSaved }: 
                 <label className="block text-sm font-medium text-text-primary mb-1.5">类型</label>
                 <select
                   value={form.type}
-                  onChange={(e) => setForm({ ...form, type: e.target.value })}
-                  className="w-full px-3 py-2.5 rounded-xl border border-border-color bg-bg-base text-text-primary text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/50"
+                  disabled
+                  className="w-full px-3 py-2.5 rounded-xl border border-border-color bg-bg-hover text-text-secondary text-sm cursor-not-allowed"
                 >
                   <option value="movie">电影</option>
                   <option value="show">剧集</option>
                 </select>
+                <p className="text-xs text-text-secondary mt-1">类型不可修改</p>
               </div>
 
               {/* 标题 */}
