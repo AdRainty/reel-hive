@@ -194,3 +194,20 @@ func (h *MediaHandler) Stats(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{"counts": counts})
 }
+
+// Search 搜索媒体库
+func (h *MediaHandler) Search(c *gin.Context) {
+	q := c.Query("q")
+	if q == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "请输入搜索关键词"})
+		return
+	}
+
+	items, err := h.mediaService.Search(q)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "搜索失败"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"items": items, "query": q, "total": len(items)})
+}

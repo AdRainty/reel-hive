@@ -122,3 +122,21 @@ func (s *MediaService) CountByType() (map[string]int64, error) {
 	}
 	return counts, nil
 }
+
+// Search 根据关键词搜索媒体库
+func (s *MediaService) Search(q string) ([]*model.Media, error) {
+	if q == "" {
+		return nil, nil
+	}
+
+	var items []*model.Media
+	like := "%" + q + "%"
+	if err := s.db.Where("title LIKE ?", like).
+		Or("overview LIKE ?", like).
+		Order("created_at DESC").
+		Limit(20).
+		Find(&items).Error; err != nil {
+		return nil, err
+	}
+	return items, nil
+}

@@ -646,3 +646,215 @@ func (s *ExploreService) BatchMatchPendingMedia(limit int) ([]MatchResult, error
 	}
 	return results, nil
 }
+
+// GetTmdbHotMovies 获取 TMDB 热门电影
+func (s *ExploreService) GetTmdbHotMovies(page, pageSize int) (*TmdbHotShowsResponse, error) {
+	if s.getAPIKey() == "" {
+		return nil, ErrTmdbNotConfigured
+	}
+
+	if page <= 0 {
+		page = 1
+	}
+	if pageSize <= 0 {
+		pageSize = 20
+	}
+	if pageSize > 100 {
+		pageSize = 100
+	}
+
+	uri := fmt.Sprintf(
+		"https://api.themoviedb.org/3/movie/popular?api_key=%s&language=zh-CN&page=%d",
+		s.getAPIKey(), page,
+	)
+
+	resp, err := s.httpClient.Get(uri)
+	if err != nil {
+		return nil, fmt.Errorf("tmdb request failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("tmdb api returned status %d", resp.StatusCode)
+	}
+
+	var tmdbResp struct {
+		Page       int `json:"page"`
+		TotalPages int `json:"total_pages"`
+		TotalItems int `json:"total_results"`
+		Results    []struct {
+			ID           int     `json:"id"`
+			Title        string  `json:"title"`
+			Overview     string  `json:"overview"`
+			PosterPath   string  `json:"poster_path"`
+			BackdropPath string  `json:"backdrop_path"`
+			ReleaseDate  string  `json:"release_date"`
+			VoteAverage  float64 `json:"vote_average"`
+			VoteCount    int     `json:"vote_count"`
+		} `json:"results"`
+	}
+
+	if err := json.NewDecoder(resp.Body).Decode(&tmdbResp); err != nil {
+		return nil, fmt.Errorf("failed to decode tmdb response: %w", err)
+	}
+
+	items := make([]TmdbHotShow, 0, len(tmdbResp.Results))
+	for _, r := range tmdbResp.Results {
+		item := TmdbHotShow{
+			TmdbID:       r.ID,
+			Title:        r.Title,
+			Overview:     r.Overview,
+			FirstAirDate: r.ReleaseDate,
+			VoteAverage:  r.VoteAverage,
+			VoteCount:    r.VoteCount,
+		}
+		if r.PosterPath != "" {
+			item.PosterURL = "https://image.tmdb.org/t/p/w500" + r.PosterPath
+		}
+		if r.BackdropPath != "" {
+			item.BackdropURL = "https://image.tmdb.org/t/p/w1280" + r.BackdropPath
+		}
+		items = append(items, item)
+	}
+
+	return &TmdbHotShowsResponse{
+		Items:      items,
+		Total:      tmdbResp.TotalItems,
+		Page:       tmdbResp.Page,
+		PageSize:   pageSize,
+		TotalPages: tmdbResp.TotalPages,
+	}, nil
+}
+
+// DiscoverTmdbMovies 搜索/发现 TMDB 电影
+func (s *ExploreService) DiscoverTmdbMovies(query, language string, genreID, year, page, pageSize int) (*TmdbHotShowsResponse, error) {
+	if s.getAPIKey() == "" {
+		return nil, ErrTmdbNotConfigured
+	}
+
+	if page <= 0 {
+		page = 1
+	}
+	if pageSize <= 0 {
+		pageSize = 20
+	}
+	if pageSize > 100 {
+		pageSize = 100
+	}
+
+	baseURL := "https://api.themoviedb.org/3/discover/movie"
+	if query != "" {
+		baseURL = "https://api.themoviedb.org/3/search/movie"
+	}
+
+	params := url.Values{}
+	params.Set("api_key", s.getAPIKey())
+	params.Set("language", "zh-CN")
+	params.Set("page", fmt.Sprintf("%d", page))
+
+	if query != "" {
+		params.Set("query", query)
+		if year > 0 {
+			params.Set("year", fmt.Sprintf("%d", year))
+		}
+	} else {
+		params.Set("sort_by", "popularity.desc")
+		if genreID > 0 {
+			params.Set("with_genres", fmt.Sprintf("%d", genreID))
+		}
+		if year > 0 {
+			params.Set("primary_release_year", fmt.Sprintf("%d", year))
+		}
+		if language != "" {
+			params.Set("with_original_language", language)
+		}
+	}
+
+	resp, err := s.httpClient.Get(baseURL + "?" + params.Encode())
+	if err != nil {
+		return nil, fmt.Errorf("tmdb discover request failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("tmdb discover api returned status %d", resp.StatusCode)
+	}
+
+	var raw struct {
+		Page       int `json:"page"`
+		TotalPages int `json:"total_pages"`
+		TotalItems int `json:"total_results"`
+		Results    []struct {
+			ID           int     `json:"id"`
+			Title        string  `json:"title"`
+			Overview     string  `json:"overview"`
+			PosterPath   string  `json:"poster_path"`
+			BackdropPath string  `json:"backdrop_path"`
+			ReleaseDate  string  `json:"release_date"`
+			VoteAverage  float64 `json:"vote_average"`
+			VoteCount    int     `json:"vote_count"`
+		} `json:"results"`
+	}
+
+	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
+		return nil, fmt.Errorf("failed to decode discover response: %w", err)
+	}
+
+	items := make([]TmdbHotShow, 0, len(raw.Results))
+	for _, r := range raw.Results {
+		item := TmdbHotShow{
+			TmdbID:       r.ID,
+			Title:        r.Title,
+			Overview:     r.Overview,
+			FirstAirDate: r.ReleaseDate,
+			VoteAverage:  r.VoteAverage,
+			VoteCount:    r.VoteCount,
+		}
+		if r.PosterPath != "" {
+			item.PosterURL = "https://image.tmdb.org/t/p/w500" + r.PosterPath
+		}
+		if r.BackdropPath != "" {
+			item.BackdropURL = "https://image.tmdb.org/t/p/w1280" + r.BackdropPath
+		}
+		items = append(items, item)
+	}
+
+	return &TmdbHotShowsResponse{
+		Items:      items,
+		Total:      raw.TotalItems,
+		Page:       raw.Page,
+		PageSize:   pageSize,
+		TotalPages: raw.TotalPages,
+	}, nil
+}
+
+// GetTmdbMovieGenres 获取 TMDB 电影分类列表
+func (s *ExploreService) GetTmdbMovieGenres() ([]TmdbGenre, error) {
+	if s.getAPIKey() == "" {
+		return nil, ErrTmdbNotConfigured
+	}
+
+	uri := fmt.Sprintf(
+		"https://api.themoviedb.org/3/genre/movie/list?api_key=%s&language=zh-CN",
+		s.getAPIKey(),
+	)
+
+	resp, err := s.httpClient.Get(uri)
+	if err != nil {
+		return nil, fmt.Errorf("tmdb genre request failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("tmdb genre api returned status %d", resp.StatusCode)
+	}
+
+	var raw struct {
+		Genres []TmdbGenre `json:"genres"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
+		return nil, fmt.Errorf("failed to decode genre response: %w", err)
+	}
+
+	return raw.Genres, nil
+}

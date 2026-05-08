@@ -13,6 +13,7 @@ const contentNav = [
 // 探索频道子菜单
 const exploreChannels = [
   { label: 'TMDB热剧', icon: 'trending', path: '/explore/tmdb-hot' },
+  { label: 'TMDB电影', icon: 'trending', path: '/explore/tmdb-movies' },
   { label: '蜜柑计划', icon: 'rss', path: '/explore/mikan' },
 ]
 

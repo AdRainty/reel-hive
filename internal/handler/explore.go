@@ -145,3 +145,64 @@ func (h *ExploreHandler) MikanRSS(c *gin.Context) {
 
 	c.JSON(http.StatusOK, result)
 }
+
+// TmdbHotMovies 获取 TMDB 热门电影
+func (h *ExploreHandler) TmdbHotMovies(c *gin.Context) {
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
+
+	result, err := h.exploreService.GetTmdbHotMovies(page, pageSize)
+	if err != nil {
+		if errors.Is(err, service.ErrTmdbNotConfigured) {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "TMDB API 未配置"})
+			return
+		}
+		c.JSON(http.StatusBadGateway, gin.H{"error": "获取 TMDB 数据失败"})
+		return
+	}
+
+	c.JSON(http.StatusOK, result)
+}
+
+// TmdbMovieGenres 获取 TMDB 电影分类列表
+func (h *ExploreHandler) TmdbMovieGenres(c *gin.Context) {
+	genres, err := h.exploreService.GetTmdbMovieGenres()
+	if err != nil {
+		if errors.Is(err, service.ErrTmdbNotConfigured) {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "TMDB API 未配置"})
+			return
+		}
+		c.JSON(http.StatusBadGateway, gin.H{"error": "获取分类列表失败"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"items": genres})
+}
+
+// TmdbDiscoverMovies 搜索/发现 TMDB 电影
+func (h *ExploreHandler) TmdbDiscoverMovies(c *gin.Context) {
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
+	genreID, _ := strconv.Atoi(c.DefaultQuery("genre_id", "0"))
+	year, _ := strconv.Atoi(c.DefaultQuery("year", "0"))
+
+	query := c.Query("query")
+	language := c.Query("language")
+
+	result, err := h.exploreService.DiscoverTmdbMovies(query, language, genreID, year, page, pageSize)
+	if err != nil {
+		if errors.Is(err, service.ErrTmdbNotConfigured) {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "TMDB API 未配置"})
+			return
+		}
+		c.JSON(http.StatusBadGateway, gin.H{"error": "获取 TMDB 数据失败"})
+		return
+	}
+
+	c.JSON(http.StatusOK, result)
+}
+
+// TmdbMovieDetail 获取 TMDB 电影详情
+func (h *ExploreHandler) TmdbMovieDetail(c *gin.Context) {
+	c.JSON(http.StatusNotImplemented, gin.H{"error": "电影详情接口开发中"})
+}

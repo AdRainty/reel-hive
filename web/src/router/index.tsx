@@ -11,6 +11,7 @@ import AdminSettingsPage from '../pages/admin/AdminSettingsPage'
 import SettingsPage from '../pages/SettingsPage'
 import TmdbHotPage from '../pages/explore/TmdbHotPage'
 import TmdbShowDetailPage from '../pages/explore/TmdbShowDetailPage'
+import TmdbMoviesPage from '../pages/explore/TmdbMoviesPage'
 import MikanPage from '../pages/explore/MikanPage'
 
 // 检查是否已登录的路由守卫
@@ -60,7 +61,7 @@ const router = createBrowserRouter([
         path: 'media/:id',
         element: <MediaDetailPage />,
       },
-      // 系统管理
+      // 探索发现
       {
         path: 'explore/tmdb-hot',
         element: <TmdbHotPage />,
@@ -68,6 +69,10 @@ const router = createBrowserRouter([
       {
         path: 'explore/tmdb-hot/:id',
         element: <TmdbShowDetailPage />,
+      },
+      {
+        path: 'explore/tmdb-movies',
+        element: <TmdbMoviesPage />,
       },
       {
         path: 'explore/mikan',

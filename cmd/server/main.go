@@ -83,6 +83,10 @@ func main() {
 		protected.GET("/explore/tmdb-hot/:id", exploreHandler.TmdbShowDetail)
 		protected.GET("/explore/tmdb-discover", exploreHandler.TmdbDiscover)
 		protected.GET("/explore/tmdb-genres", exploreHandler.TmdbGenres)
+		protected.GET("/explore/tmdb-movies", exploreHandler.TmdbHotMovies)
+		protected.GET("/explore/tmdb-movies/:id", exploreHandler.TmdbMovieDetail)
+		protected.GET("/explore/tmdb-movies-discover", exploreHandler.TmdbDiscoverMovies)
+		protected.GET("/explore/tmdb-movie-genres", exploreHandler.TmdbMovieGenres)
 		protected.GET("/explore/mikan-rss", exploreHandler.MikanRSS)
 
 		// 用户资料管理（当前登录用户）
@@ -91,11 +95,12 @@ func main() {
 		protected.PUT("/user/password", userHandler.ChangePassword)
 		protected.POST("/user/avatar", userHandler.UploadAvatar)
 
-		// 媒体相关路由
+		// 媒体相关路由（静态路由需在参数化路由之前）
 		protected.GET("/media", mediaHandler.List)
+		protected.GET("/media/stats", mediaHandler.Stats)
+		protected.GET("/media/search", mediaHandler.Search)
 		protected.GET("/media/:id", mediaHandler.GetDetail)
 		protected.DELETE("/media/:id", middleware.RoleAuth("admin"), mediaHandler.Delete)
-		protected.GET("/media/stats", mediaHandler.Stats)
 
 		// 媒体维护路由（仅管理员可访问：TMDB 数据修正、元数据刷新等）
 		protected.PUT("/media/:id", middleware.RoleAuth("admin"), mediaHandler.Update)
