@@ -161,6 +161,18 @@ func (h *MediaHandler) RefreshTMDBMeta(c *gin.Context) {
 		updates["release_date"] = releaseDate
 	}
 
+	// 获取额外 TMDB 元数据：分类、演员、时长
+	enrich := h.exploreService.GetTmdbEnrichment(tmdbItem.TmdbID, media.Type)
+	if enrich.Genres != "" {
+		updates["genres"] = enrich.Genres
+	}
+	if enrich.Cast != "" {
+		updates["cast"] = enrich.Cast
+	}
+	if enrich.Runtime > 0 {
+		updates["duration"] = enrich.Runtime
+	}
+
 	if err := h.mediaService.UpdateFields(uint(id), updates); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "更新媒体元数据失败"})
 		return
