@@ -12,6 +12,7 @@ type Config struct {
 	Server   ServerConfig   `toml:"server"`
 	Database DatabaseConfig `toml:"database"`
 	Media    MediaConfig    `toml:"media"`
+	TMDB     TMDBConfig     `toml:"tmdb"`
 }
 
 // ServerConfig 服务器配置
@@ -43,6 +44,11 @@ type MediaPathsConfig struct {
 	TVShows string `toml:"tvshows"` // 剧集目录
 	Music   string `toml:"music"`   // 音乐目录
 	Photos  string `toml:"photos"`  // 照片目录
+}
+
+// TMDBConfig TMDB API 配置
+type TMDBConfig struct {
+	APIKey string `toml:"api_key"`
 }
 
 // GetTypedPath 根据媒体类型返回完整存储路径
@@ -138,6 +144,9 @@ func Load() (*Config, error) {
 	}
 	if path := os.Getenv("REELHIVE_CACHE_PATH"); path != "" {
 		cfg.Media.CachePath = path
+	}
+	if key := os.Getenv("TMDB_API_KEY"); key != "" {
+		cfg.TMDB.APIKey = key
 	}
 
 	return cfg, nil

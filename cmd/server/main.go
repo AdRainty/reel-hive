@@ -43,6 +43,8 @@ func main() {
 	userHandler := handler.NewUserHandler(userService)
 	libraryService := service.NewLibraryService(database.DB)
 	libraryHandler := handler.NewLibraryHandler(libraryService)
+	exploreService := service.NewExploreService(cfg)
+	exploreHandler := handler.NewExploreHandler(exploreService)
 
 	// 设置 Gin 模式
 	gin.SetMode(cfg.Server.Mode)
@@ -72,6 +74,9 @@ func main() {
 				"role":     c.GetString("role"),
 			})
 		})
+
+		// 探索发现路由
+		protected.GET("/explore/tmdb-hot", exploreHandler.TmdbHotShows)
 
 		// 用户资料管理（当前登录用户）
 		protected.GET("/user/profile", userHandler.GetProfile)

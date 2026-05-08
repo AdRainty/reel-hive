@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
 
 // 内容导航菜单
@@ -7,6 +8,11 @@ const contentNav = [
   { label: '剧集', icon: 'tv', path: '/shows' },
   { label: '音乐', icon: 'music', path: '/music' },
   { label: '照片', icon: 'photo', path: '/photos' },
+]
+
+// 探索频道子菜单
+const exploreChannels = [
+  { label: 'TMDB热剧', icon: 'trending', path: '/explore/tmdb-hot' },
 ]
 
 // 个人设置
@@ -63,10 +69,24 @@ const iconMap: Record<string, React.ReactNode> = {
       <circle cx="12" cy="12" r="3" />
     </svg>
   ),
+  explore: (
+    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M2 12h20M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10M12 2a15.3 15.3 0 00-4 10 15.3 15.3 0 004 10" />
+    </svg>
+  ),
+  trending: (
+    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+      <path d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+    </svg>
+  ),
 }
 
 // 侧边栏导航
 export default function Sidebar() {
+  // 探索菜单展开/折叠状态，默认折叠
+  const [exploreOpen, setExploreOpen] = useState(false)
+
   const renderItems = (items: typeof contentNav) =>
     items.map((item) => (
       <li key={item.path}>
@@ -93,6 +113,53 @@ export default function Sidebar() {
         <ul className="space-y-1">
           {renderItems(contentNav)}
         </ul>
+
+        {/* 探索频道 - 可折叠父菜单 */}
+        <div className="my-3 border-t border-border-color" />
+        <ul className="space-y-1">
+          <li>
+            <button
+              onClick={() => setExploreOpen(!exploreOpen)}
+              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-text-secondary hover:bg-bg-hover hover:text-text-primary transition-colors"
+            >
+              {iconMap['explore']}
+              <span className="text-sm font-medium flex-1 text-left">探索</span>
+              {/* 折叠箭头 */}
+              <svg
+                className={`w-4 h-4 transition-transform duration-200 ${exploreOpen ? 'rotate-90' : ''}`}
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+              >
+                <path d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
+          </li>
+          {/* 子菜单 - 展开时显示 */}
+          {exploreOpen && (
+            <ul className="ml-4 space-y-1 border-l border-border-color pl-3">
+              {exploreChannels.map((item) => (
+                <li key={item.path}>
+                  <NavLink
+                    to={item.path}
+                    className={({ isActive }) =>
+                      `flex items-center gap-3 px-3 py-2 rounded-lg transition-colors ${
+                        isActive
+                          ? 'bg-primary-500/10 text-primary-500'
+                          : 'text-text-secondary hover:bg-bg-hover hover:text-text-primary'
+                      }`
+                    }
+                  >
+                    {iconMap[item.icon]}
+                    <span className="text-sm">{item.label}</span>
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          )}
+        </ul>
+
         {/* 分隔线 */}
         <div className="my-3 border-t border-border-color" />
         {/* 个人设置 */}
