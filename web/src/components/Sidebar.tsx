@@ -13,6 +13,7 @@ const contentNav = [
 // 探索频道子菜单
 const exploreChannels = [
   { label: 'TMDB热剧', icon: 'trending', path: '/explore/tmdb-hot' },
+  { label: '蜜柑计划', icon: 'rss', path: '/explore/mikan' },
 ]
 
 // 个人设置
@@ -78,6 +79,12 @@ const iconMap: Record<string, React.ReactNode> = {
   trending: (
     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
       <path d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+    </svg>
+  ),
+  rss: (
+    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+      <circle cx="6" cy="18" r="2" />
+      <path d="M4 4a16 16 0 0116 16M4 11a9 9 0 019 9" />
     </svg>
   ),
 }

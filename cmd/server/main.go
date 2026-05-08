@@ -44,7 +44,8 @@ func main() {
 	libraryService := service.NewLibraryService(database.DB)
 	libraryHandler := handler.NewLibraryHandler(libraryService)
 	exploreService := service.NewExploreService(cfg)
-	exploreHandler := handler.NewExploreHandler(exploreService)
+	mikanService := service.NewMikanService(cfg)
+	exploreHandler := handler.NewExploreHandler(exploreService, mikanService)
 
 	// 设置 Gin 模式
 	gin.SetMode(cfg.Server.Mode)
@@ -80,6 +81,7 @@ func main() {
 		protected.GET("/explore/tmdb-hot/:id", exploreHandler.TmdbShowDetail)
 		protected.GET("/explore/tmdb-discover", exploreHandler.TmdbDiscover)
 		protected.GET("/explore/tmdb-genres", exploreHandler.TmdbGenres)
+		protected.GET("/explore/mikan-rss", exploreHandler.MikanRSS)
 
 		// 用户资料管理（当前登录用户）
 		protected.GET("/user/profile", userHandler.GetProfile)

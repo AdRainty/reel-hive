@@ -13,6 +13,7 @@ type Config struct {
 	Database DatabaseConfig `toml:"database"`
 	Media    MediaConfig    `toml:"media"`
 	TMDB     TMDBConfig     `toml:"tmdb"`
+	Mikan    MikanConfig    `toml:"mikan"`
 }
 
 // ServerConfig 服务器配置
@@ -44,6 +45,11 @@ type MediaPathsConfig struct {
 	TVShows string `toml:"tvshows"` // 剧集目录
 	Music   string `toml:"music"`   // 音乐目录
 	Photos  string `toml:"photos"`  // 照片目录
+}
+
+// MikanConfig 蜜柑计划 RSS 配置
+type MikanConfig struct {
+	RSSToken string `toml:"rss_token"` // 个人订阅 RSS Token
 }
 
 // TMDBConfig TMDB API 配置
@@ -147,6 +153,9 @@ func Load() (*Config, error) {
 	}
 	if key := os.Getenv("TMDB_API_KEY"); key != "" {
 		cfg.TMDB.APIKey = key
+	}
+	if token := os.Getenv("MIKAN_RSS_TOKEN"); token != "" {
+		cfg.Mikan.RSSToken = token
 	}
 
 	return cfg, nil

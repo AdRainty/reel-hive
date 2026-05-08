@@ -12,11 +12,15 @@ import (
 // ExploreHandler 探索发现 Handler
 type ExploreHandler struct {
 	exploreService *service.ExploreService
+	mikanService   *service.MikanService
 }
 
 // NewExploreHandler 创建探索 Handler
-func NewExploreHandler(exploreService *service.ExploreService) *ExploreHandler {
-	return &ExploreHandler{exploreService: exploreService}
+func NewExploreHandler(exploreService *service.ExploreService, mikanService *service.MikanService) *ExploreHandler {
+	return &ExploreHandler{
+		exploreService: exploreService,
+		mikanService:   mikanService,
+	}
 }
 
 // TmdbHotShows 获取 TMDB 热门剧集
@@ -90,6 +94,17 @@ func (h *ExploreHandler) TmdbDiscover(c *gin.Context) {
 			return
 		}
 		c.JSON(http.StatusBadGateway, gin.H{"error": "获取 TMDB 数据失败"})
+		return
+	}
+
+	c.JSON(http.StatusOK, result)
+}
+
+// MikanRSS 获取蜜柑计划 RSS 订阅内容
+func (h *ExploreHandler) MikanRSS(c *gin.Context) {
+	result, err := h.mikanService.FetchRSS()
+	if err != nil {
+		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
 		return
 	}
 

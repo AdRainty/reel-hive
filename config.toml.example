@@ -25,3 +25,8 @@ photos = "./data/media/photos"
 # 获取 API Key: https://www.themoviedb.org/settings/api
 [tmdb]
 api_key = ""
+
+# 蜜柑计划 RSS 配置（用于番剧订阅）
+# 在 https://mikanani.me/ 登录后从「我的订阅」获取 RSS Token
+[mikan]
+rss_token = ""
