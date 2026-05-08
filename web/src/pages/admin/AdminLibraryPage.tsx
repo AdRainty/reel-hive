@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import FolderBrowserDialog from '../../components/FolderBrowserDialog'
 
 const mediaTypes = [
   { key: 'movies', label: '电影', icon: '🎬' },
@@ -45,6 +46,7 @@ export default function AdminLibraryPage() {
   const [clearingHistory, setClearingHistory] = useState(false)
   const [matchingTMDB, setMatchingTMDB] = useState(false)
   const [matchResult, setMatchResult] = useState<string>('')
+  const [showBrowser, setShowBrowser] = useState(false)
 
   const fetchPaths = async () => {
     setLoading(true)
@@ -275,6 +277,16 @@ export default function AdminLibraryPage() {
             className="flex-1 px-4 py-2.5 rounded-xl border border-border-color bg-bg-base text-text-primary focus:outline-none focus:ring-2 focus:ring-primary-500/50 min-w-[200px]"
           />
           <button
+            type="button"
+            onClick={() => setShowBrowser(true)}
+            className="px-4 py-2.5 rounded-xl border border-border-color bg-bg-base text-text-secondary text-sm hover:text-primary-500 hover:border-primary-500 transition-colors flex items-center gap-1.5"
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path d="M2 6a2 2 0 012-2h5l2 2h9a2 2 0 012 2v10a2 2 0 01-2 2H4a2 2 0 01-2-2V6z" />
+            </svg>
+            浏览
+          </button>
+          <button
             onClick={handleAdd}
             className="px-6 py-2.5 rounded-xl bg-primary-500 text-white font-medium hover:bg-primary-600 transition-colors"
           >
@@ -430,6 +442,17 @@ export default function AdminLibraryPage() {
           </div>
         )}
       </div>
+
+      {/* 文件夹浏览对话框 */}
+      <FolderBrowserDialog
+        visible={showBrowser}
+        initialPath={newPath}
+        onSelect={(path) => {
+          setNewPath(path)
+          setShowBrowser(false)
+        }}
+        onClose={() => setShowBrowser(false)}
+      />
     </div>
   )
 }
