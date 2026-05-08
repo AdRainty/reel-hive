@@ -1,4 +1,5 @@
 import { useState, useEffect, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 
 interface TmdbMovie {
   tmdb_id: number
@@ -252,7 +253,11 @@ export default function TmdbMoviesPage() {
         <>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
             {movies.map((item) => (
-              <div key={item.tmdb_id} className="group cursor-pointer">
+              <Link
+                key={item.tmdb_id}
+                to={`/explore/tmdb-movies/${item.tmdb_id}`}
+                className="group cursor-pointer"
+              >
                 <div className="relative aspect-[2/3] rounded-xl overflow-hidden bg-bg-hover">
                   {item.poster_url ? (
                     <img
@@ -280,7 +285,7 @@ export default function TmdbMoviesPage() {
                     {new Date(item.first_air_date).getFullYear()}
                   </p>
                 )}
-              </div>
+              </Link>
             ))}
           </div>
 

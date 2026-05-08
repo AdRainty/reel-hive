@@ -978,3 +978,116 @@ func (s *ExploreService) SearchTmdbMovie(title string) ([]TmdbHotShow, error) {
 	}
 	return items, nil
 }
+
+// TmdbMovieDetail TMDB 电影详情
+type TmdbMovieDetail struct {
+	TmdbID       int      `json:"tmdb_id"`
+	Title        string   `json:"title"`
+	OriginalName string   `json:"original_name"`
+	Overview     string   `json:"overview"`
+	Tagline      string   `json:"tagline"`
+	PosterURL    string   `json:"poster_url"`
+	BackdropURL  string   `json:"backdrop_url"`
+	ReleaseDate  string   `json:"release_date"`
+	Status       string   `json:"status"`
+	VoteAverage  float64  `json:"vote_average"`
+	VoteCount    int      `json:"vote_count"`
+	Runtime      int      `json:"runtime"`
+	Budget       int64    `json:"budget"`
+	Revenue      int64    `json:"revenue"`
+	Genres       []string `json:"genres"`
+	Cast         []string `json:"cast"`
+	Homepage     string   `json:"homepage"`
+}
+
+// GetTmdbMovieDetail 获取 TMDB 电影详情（含演职员和分类）
+func (s *ExploreService) GetTmdbMovieDetail(tmdbID int) (*TmdbMovieDetail, error) {
+	if s.getAPIKey() == "" {
+		return nil, ErrTmdbNotConfigured
+	}
+
+	uri := fmt.Sprintf(
+		"https://api.themoviedb.org/3/movie/%d?api_key=%s&language=zh-CN&append_to_response=credits",
+		tmdbID, s.getAPIKey(),
+	)
+
+	resp, err := s.httpClient.Get(uri)
+	if err != nil {
+		return nil, fmt.Errorf("tmdb request failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("tmdb api returned status %d", resp.StatusCode)
+	}
+
+	var raw struct {
+		ID           int    `json:"id"`
+		Title        string `json:"title"`
+		OriginalTitle string `json:"original_title"`
+		Overview     string `json:"overview"`
+		Tagline      string `json:"tagline"`
+		PosterPath   string `json:"poster_path"`
+		BackdropPath string `json:"backdrop_path"`
+		ReleaseDate  string `json:"release_date"`
+		Status       string `json:"status"`
+		VoteAverage  float64 `json:"vote_average"`
+		VoteCount    int     `json:"vote_count"`
+		Runtime      int     `json:"runtime"`
+		Budget       int64   `json:"budget"`
+		Revenue      int64   `json:"revenue"`
+		Genres       []struct {
+			Name string `json:"name"`
+		} `json:"genres"`
+		Credits struct {
+			Cast []struct {
+				Name string `json:"name"`
+			} `json:"cast"`
+		} `json:"credits"`
+		Homepage string `json:"homepage"`
+	}
+
+	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
+		return nil, fmt.Errorf("failed to decode tmdb response: %w", err)
+	}
+
+	genres := make([]string, 0, len(raw.Genres))
+	for _, g := range raw.Genres {
+		genres = append(genres, g.Name)
+	}
+
+	cast := make([]string, 0, len(raw.Credits.Cast))
+	for i, c := range raw.Credits.Cast {
+		if i >= 12 {
+			break
+		}
+		cast = append(cast, c.Name)
+	}
+
+	detail := &TmdbMovieDetail{
+		TmdbID:       raw.ID,
+		Title:        raw.Title,
+		OriginalName: raw.OriginalTitle,
+		Overview:     raw.Overview,
+		Tagline:      raw.Tagline,
+		ReleaseDate:  raw.ReleaseDate,
+		Status:       raw.Status,
+		VoteAverage:  raw.VoteAverage,
+		VoteCount:    raw.VoteCount,
+		Runtime:      raw.Runtime,
+		Budget:       raw.Budget,
+		Revenue:      raw.Revenue,
+		Genres:       genres,
+		Cast:         cast,
+		Homepage:     raw.Homepage,
+	}
+
+	if raw.PosterPath != "" {
+		detail.PosterURL = "https://image.tmdb.org/t/p/w500" + raw.PosterPath
+	}
+	if raw.BackdropPath != "" {
+		detail.BackdropURL = "https://image.tmdb.org/t/p/w1280" + raw.BackdropPath
+	}
+
+	return detail, nil
+}

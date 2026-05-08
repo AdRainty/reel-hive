@@ -12,6 +12,7 @@ import SettingsPage from '../pages/SettingsPage'
 import TmdbHotPage from '../pages/explore/TmdbHotPage'
 import TmdbShowDetailPage from '../pages/explore/TmdbShowDetailPage'
 import TmdbMoviesPage from '../pages/explore/TmdbMoviesPage'
+import TmdbMovieDetailPage from '../pages/explore/TmdbMovieDetailPage'
 import MikanPage from '../pages/explore/MikanPage'
 
 // 路由配置
@@ -60,6 +61,10 @@ const router = createBrowserRouter([
       {
         path: 'explore/tmdb-movies',
         element: <TmdbMoviesPage />,
+      },
+      {
+        path: 'explore/tmdb-movies/:id',
+        element: <TmdbMovieDetailPage />,
       },
       {
         path: 'explore/mikan',

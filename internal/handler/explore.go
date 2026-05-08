@@ -204,7 +204,23 @@ func (h *ExploreHandler) TmdbDiscoverMovies(c *gin.Context) {
 
 // TmdbMovieDetail 获取 TMDB 电影详情
 func (h *ExploreHandler) TmdbMovieDetail(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"error": "电影详情接口开发中"})
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "无效的电影 ID"})
+		return
+	}
+
+	detail, err := h.exploreService.GetTmdbMovieDetail(id)
+	if err != nil {
+		if errors.Is(err, service.ErrTmdbNotConfigured) {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "TMDB API 未配置"})
+			return
+		}
+		c.JSON(http.StatusBadGateway, gin.H{"error": "获取电影详情失败"})
+		return
+	}
+
+	c.JSON(http.StatusOK, detail)
 }
 
 // TmdbSearchTV 搜索 TMDB 剧集（返回多条结果）
