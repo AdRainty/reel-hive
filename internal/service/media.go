@@ -1,7 +1,12 @@
 package service
 
 import (
+	"fmt"
+	"io"
 	"math"
+	"os"
+	"path/filepath"
+	"time"
 
 	"github.com/reelhive/reelhive/internal/model"
 	"gorm.io/gorm"
@@ -139,4 +144,32 @@ func (s *MediaService) Search(q string) ([]*model.Media, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+// SaveMediaImage 保存媒体图片（海报/背景图）并返回公开 URL
+func (s *MediaService) SaveMediaImage(mediaID uint, file io.Reader, originalName string) (string, error) {
+	dir := "data/media"
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return "", fmt.Errorf("创建目录失败: %w", err)
+	}
+
+	// 生成唯一文件名
+	ext := filepath.Ext(originalName)
+	if ext == "" {
+		ext = ".jpg"
+	}
+	filename := fmt.Sprintf("media_%d_%d%s", mediaID, time.Now().UnixNano(), ext)
+	fullPath := filepath.Join(dir, filename)
+
+	dst, err := os.Create(fullPath)
+	if err != nil {
+		return "", fmt.Errorf("创建文件失败: %w", err)
+	}
+	defer dst.Close()
+
+	if _, err := io.Copy(dst, file); err != nil {
+		return "", fmt.Errorf("保存文件失败: %w", err)
+	}
+
+	return "/" + fullPath, nil
 }

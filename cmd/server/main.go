@@ -53,8 +53,9 @@ func main() {
 	gin.SetMode(cfg.Server.Mode)
 	r := gin.Default()
 
-	// 静态文件服务 - 头像目录
+	// 静态文件服务 - 头像和媒体图片目录
 	r.Static("/data/avatars", "./data/avatars")
+	r.Static("/data/media", "./data/media")
 
 	// 公开路由（无需认证）
 	public := r.Group("/api/v1")
@@ -88,6 +89,9 @@ func main() {
 		protected.GET("/explore/tmdb-movies-discover", exploreHandler.TmdbDiscoverMovies)
 		protected.GET("/explore/tmdb-movie-genres", exploreHandler.TmdbMovieGenres)
 		protected.GET("/explore/mikan-rss", exploreHandler.MikanRSS)
+		// TMDB 多结果搜索（用于手动修正时选取匹配项）
+		protected.GET("/explore/tmdb-search-tv", exploreHandler.TmdbSearchTV)
+		protected.GET("/explore/tmdb-search-movie", exploreHandler.TmdbSearchMovie)
 
 		// 用户资料管理（当前登录用户）
 		protected.GET("/user/profile", userHandler.GetProfile)
@@ -105,6 +109,7 @@ func main() {
 		// 媒体维护路由（仅管理员可访问：TMDB 数据修正、元数据刷新等）
 		protected.PUT("/media/:id", middleware.RoleAuth("admin"), mediaHandler.Update)
 		protected.POST("/media/:id/refresh-tmdb", middleware.RoleAuth("admin"), mediaHandler.RefreshTMDBMeta)
+		protected.POST("/media/:id/upload-image", middleware.RoleAuth("admin"), mediaHandler.UploadImage)
 		protected.POST("/media/batch-match", middleware.RoleAuth("admin"), exploreHandler.BatchMatchMedia)
 
 		// 扫描任务相关路由（仅管理员可访问）

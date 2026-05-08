@@ -206,3 +206,45 @@ func (h *ExploreHandler) TmdbDiscoverMovies(c *gin.Context) {
 func (h *ExploreHandler) TmdbMovieDetail(c *gin.Context) {
 	c.JSON(http.StatusNotImplemented, gin.H{"error": "电影详情接口开发中"})
 }
+
+// TmdbSearchTV 搜索 TMDB 剧集（返回多条结果）
+func (h *ExploreHandler) TmdbSearchTV(c *gin.Context) {
+	q := c.Query("q")
+	if q == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "请输入搜索关键词"})
+		return
+	}
+
+	results, err := h.exploreService.SearchTmdbTV(q)
+	if err != nil {
+		if errors.Is(err, service.ErrTmdbNotConfigured) {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "TMDB API 未配置"})
+			return
+		}
+		c.JSON(http.StatusBadGateway, gin.H{"error": "搜索失败"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"items": results, "query": q, "total": len(results)})
+}
+
+// TmdbSearchMovie 搜索 TMDB 电影（返回多条结果）
+func (h *ExploreHandler) TmdbSearchMovie(c *gin.Context) {
+	q := c.Query("q")
+	if q == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "请输入搜索关键词"})
+		return
+	}
+
+	results, err := h.exploreService.SearchTmdbMovie(q)
+	if err != nil {
+		if errors.Is(err, service.ErrTmdbNotConfigured) {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "TMDB API 未配置"})
+			return
+		}
+		c.JSON(http.StatusBadGateway, gin.H{"error": "搜索失败"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"items": results, "query": q, "total": len(results)})
+}

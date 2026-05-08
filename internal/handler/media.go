@@ -211,3 +211,55 @@ func (h *MediaHandler) Search(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{"items": items, "query": q, "total": len(items)})
 }
+
+// UploadImage 上传媒体海报/背景图
+func (h *MediaHandler) UploadImage(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "无效的媒体 ID"})
+		return
+	}
+
+	// 确认媒体存在
+	_, err = h.mediaService.GetByID(uint(id))
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "媒体不存在"})
+		return
+	}
+
+	// 获取上传文件
+	file, header, err := c.Request.FormFile("image")
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "请选择图片文件"})
+		return
+	}
+	defer file.Close()
+
+	// 限制文件大小（5MB）
+	if header.Size > 5*1024*1024 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "图片文件不能超过 5MB"})
+		return
+	}
+
+	// 保存文件到 media 目录
+	path, err := h.mediaService.SaveMediaImage(uint(id), file, header.Filename)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	// 根据表单字段决定更新 poster 还是 backdrop
+	imageType := c.PostForm("type") // "poster" or "backdrop"
+	field := "poster_path"
+	if imageType == "backdrop" {
+		field = "backdrop_path"
+	}
+
+	updates := map[string]interface{}{field: path}
+	if err := h.mediaService.UpdateFields(uint(id), updates); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "更新失败"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"url": path, "message": "上传成功"})
+}

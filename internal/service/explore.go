@@ -858,3 +858,123 @@ func (s *ExploreService) GetTmdbMovieGenres() ([]TmdbGenre, error) {
 
 	return raw.Genres, nil
 }
+
+// SearchTmdbTV 搜索 TMDB 剧集，返回多条结果供用户选择
+func (s *ExploreService) SearchTmdbTV(title string) ([]TmdbHotShow, error) {
+	if s.getAPIKey() == "" {
+		return nil, ErrTmdbNotConfigured
+	}
+
+	params := url.Values{}
+	params.Set("api_key", s.getAPIKey())
+	params.Set("language", "zh-CN")
+	params.Set("query", title)
+	params.Set("page", "1")
+
+	resp, err := s.httpClient.Get("https://api.themoviedb.org/3/search/tv?" + params.Encode())
+	if err != nil {
+		return nil, fmt.Errorf("tmdb search request failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("tmdb search api returned status %d", resp.StatusCode)
+	}
+
+	var raw struct {
+		Results []struct {
+			ID           int     `json:"id"`
+			Name         string  `json:"name"`
+			Overview     string  `json:"overview"`
+			PosterPath   string  `json:"poster_path"`
+			BackdropPath string  `json:"backdrop_path"`
+			FirstAirDate string  `json:"first_air_date"`
+			VoteAverage  float64 `json:"vote_average"`
+			VoteCount    int     `json:"vote_count"`
+		} `json:"results"`
+	}
+
+	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
+		return nil, fmt.Errorf("failed to decode search response: %w", err)
+	}
+
+	items := make([]TmdbHotShow, 0, len(raw.Results))
+	for _, r := range raw.Results {
+		item := TmdbHotShow{
+			TmdbID:       r.ID,
+			Title:        r.Name,
+			Overview:     r.Overview,
+			FirstAirDate: r.FirstAirDate,
+			VoteAverage:  r.VoteAverage,
+			VoteCount:    r.VoteCount,
+		}
+		if r.PosterPath != "" {
+			item.PosterURL = "https://image.tmdb.org/t/p/w500" + r.PosterPath
+		}
+		if r.BackdropPath != "" {
+			item.BackdropURL = "https://image.tmdb.org/t/p/w1280" + r.BackdropPath
+		}
+		items = append(items, item)
+	}
+	return items, nil
+}
+
+// SearchTmdbMovie 搜索 TMDB 电影，返回多条结果供用户选择
+func (s *ExploreService) SearchTmdbMovie(title string) ([]TmdbHotShow, error) {
+	if s.getAPIKey() == "" {
+		return nil, ErrTmdbNotConfigured
+	}
+
+	params := url.Values{}
+	params.Set("api_key", s.getAPIKey())
+	params.Set("language", "zh-CN")
+	params.Set("query", title)
+	params.Set("page", "1")
+
+	resp, err := s.httpClient.Get("https://api.themoviedb.org/3/search/movie?" + params.Encode())
+	if err != nil {
+		return nil, fmt.Errorf("tmdb search request failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("tmdb search api returned status %d", resp.StatusCode)
+	}
+
+	var raw struct {
+		Results []struct {
+			ID           int     `json:"id"`
+			Title        string  `json:"title"`
+			Overview     string  `json:"overview"`
+			PosterPath   string  `json:"poster_path"`
+			BackdropPath string  `json:"backdrop_path"`
+			ReleaseDate  string  `json:"release_date"`
+			VoteAverage  float64 `json:"vote_average"`
+			VoteCount    int     `json:"vote_count"`
+		} `json:"results"`
+	}
+
+	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
+		return nil, fmt.Errorf("failed to decode search response: %w", err)
+	}
+
+	items := make([]TmdbHotShow, 0, len(raw.Results))
+	for _, r := range raw.Results {
+		item := TmdbHotShow{
+			TmdbID:       r.ID,
+			Title:        r.Title,
+			Overview:     r.Overview,
+			FirstAirDate: r.ReleaseDate,
+			VoteAverage:  r.VoteAverage,
+			VoteCount:    r.VoteCount,
+		}
+		if r.PosterPath != "" {
+			item.PosterURL = "https://image.tmdb.org/t/p/w500" + r.PosterPath
+		}
+		if r.BackdropPath != "" {
+			item.BackdropURL = "https://image.tmdb.org/t/p/w1280" + r.BackdropPath
+		}
+		items = append(items, item)
+	}
+	return items, nil
+}

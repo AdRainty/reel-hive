@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
+import CorrectInfoDialog from '../../components/CorrectInfoDialog'
 
 // 媒体详情接口
 interface Media {
@@ -50,7 +51,7 @@ export default function MediaDetailPage() {
   const [error, setError] = useState('')
   const [isAdmin, setIsAdmin] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const [refreshing, setRefreshing] = useState(false)
+  const [showCorrectDialog, setShowCorrectDialog] = useState(false)
 
   useEffect(() => {
     // 检查是否管理员
@@ -105,30 +106,6 @@ export default function MediaDetailPage() {
     }
   }
 
-  // 从 TMDB 刷新元数据
-  const handleRefreshTMDB = async () => {
-    if (!confirm('将从 TMDB 搜索并更新此媒体的元数据，确定继续？')) return
-    setRefreshing(true)
-    setError('')
-    try {
-      const token = localStorage.getItem('token')
-      const res = await fetch(`/api/v1/media/${id}/refresh-tmdb`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-      })
-      if (res.ok) {
-        const updated: Media = await res.json()
-        setMedia(updated)
-      } else {
-        const data = await res.json()
-        setError(data.error || 'TMDB 匹配失败')
-      }
-    } catch {
-      setError('网络错误')
-    } finally {
-      setRefreshing(false)
-    }
-  }
 
   if (loading) {
     return (
@@ -217,7 +194,7 @@ export default function MediaDetailPage() {
             {media.file_size > 0 && <span>💾 {formatFileSize(media.file_size)}</span>}
           </div>
 
-          {/* 播放按钮 */}
+          {/* 播放按钮 + 手工修正 */}
           <div className="flex gap-3 mb-8">
             <button className="px-6 py-2.5 rounded-xl bg-primary-500 text-white font-medium hover:bg-primary-600 transition-colors flex items-center gap-2">
               <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
@@ -225,6 +202,17 @@ export default function MediaDetailPage() {
               </svg>
               播放
             </button>
+            {isAdmin && (media.type === 'movie' || media.type === 'show') && (
+              <button
+                onClick={() => setShowCorrectDialog(true)}
+                className="px-6 py-2.5 rounded-xl border border-border-color bg-bg-base text-text-secondary font-medium hover:text-primary-500 hover:border-primary-500 transition-colors flex items-center gap-2"
+              >
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                </svg>
+                手工修正
+              </button>
+            )}
           </div>
 
           {/* 简介 */}
@@ -240,18 +228,6 @@ export default function MediaDetailPage() {
             <div className="mt-6 pt-6 border-t border-border-color">
               <h2 className="text-lg font-semibold text-text-primary mb-3">维护操作</h2>
               <div className="flex flex-wrap gap-3">
-                {/* TMDB 元数据刷新 */}
-                {(media.type === 'movie' || media.type === 'show') && (
-                  <button
-                    onClick={handleRefreshTMDB}
-                    disabled={refreshing}
-                    className="px-4 py-2 rounded-xl border border-border-color bg-bg-base text-text-secondary text-sm hover:text-primary-500 hover:border-primary-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                    title="通过 TMDB 搜索匹配并更新元数据"
-                  >
-                    {refreshing ? 'TMDB 匹配中...' : '🔄 从 TMDB 刷新元数据'}
-                  </button>
-                )}
-                {/* 删除媒体 */}
                 <button
                   onClick={handleDelete}
                   disabled={deleting}
@@ -269,6 +245,27 @@ export default function MediaDetailPage() {
           )}
         </div>
       </div>
+
+      {/* 修正信息对话框 */}
+      {showCorrectDialog && media && (
+        <CorrectInfoDialog
+          media={{
+            title: media.title,
+            type: media.type,
+            overview: media.overview || '',
+            rating: media.rating,
+            release_date: media.release_date || '',
+            poster_path: media.poster_path || '',
+            backdrop_path: media.backdrop_path || '',
+          }}
+          mediaId={media.id}
+          onClose={() => setShowCorrectDialog(false)}
+          onSaved={(updated) => {
+            setMedia((prev) => prev ? { ...prev, ...updated } : prev)
+            setShowCorrectDialog(false)
+          }}
+        />
+      )}
     </div>
   )
 }
