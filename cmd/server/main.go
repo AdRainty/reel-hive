@@ -43,9 +43,11 @@ func main() {
 	userHandler := handler.NewUserHandler(userService)
 	libraryService := service.NewLibraryService(database.DB)
 	libraryHandler := handler.NewLibraryHandler(libraryService)
-	exploreService := service.NewExploreService(cfg)
-	mikanService := service.NewMikanService(cfg)
+	exploreService := service.NewExploreService(cfg, database.DB)
+	mikanService := service.NewMikanService(cfg, database.DB)
 	exploreHandler := handler.NewExploreHandler(exploreService, mikanService)
+	settingsService := service.NewSettingsService(database.DB)
+	settingsHandler := handler.NewSettingsHandler(settingsService)
 
 	// 设置 Gin 模式
 	gin.SetMode(cfg.Server.Mode)
@@ -111,6 +113,10 @@ func main() {
 		protected.POST("/library/paths", middleware.RoleAuth("admin"), libraryHandler.SetPaths)
 		protected.POST("/library/paths/add", middleware.RoleAuth("admin"), libraryHandler.AddPath)
 		protected.POST("/library/paths/remove", middleware.RoleAuth("admin"), libraryHandler.RemovePath)
+
+		// 系统设置路由（仅管理员可访问）
+		protected.GET("/admin/settings", middleware.RoleAuth("admin"), settingsHandler.GetAll)
+		protected.PUT("/admin/settings", middleware.RoleAuth("admin"), settingsHandler.Update)
 	}
 
 	// 健康检查

@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"gorm.io/gorm"
+
 	"github.com/reelhive/reelhive/internal/config"
 )
 
@@ -38,36 +40,67 @@ type MikanRSSResponse struct {
 
 // MikanService 蜜柑计划 RSS 服务
 type MikanService struct {
-	rssToken   string
-	proxyURL   string
+	rssToken   string     // config.toml 兜底值
+	proxyURL   string     // config.toml 兜底值
+	db         *gorm.DB
 	httpClient *http.Client
 }
 
 // NewMikanService 创建蜜柑服务
-func NewMikanService(cfg *config.Config) *MikanService {
+// 优先使用 settings 表中的配置，不存在则回退到 config.toml
+func NewMikanService(cfg *config.Config, db *gorm.DB) *MikanService {
 	transport := &http.Transport{
-		// 连接超时
 		ResponseHeaderTimeout: 30 * time.Second,
-		// TLS 握手超时
-		TLSHandshakeTimeout: 10 * time.Second,
+		TLSHandshakeTimeout:   10 * time.Second,
 	}
 
-	// 如果配置了代理
-	if cfg.Mikan.Proxy != "" {
-		proxyURL, err := url.Parse(cfg.Mikan.Proxy)
+	s := &MikanService{
+		rssToken: cfg.Mikan.RSSToken,
+		proxyURL: cfg.Mikan.Proxy,
+		db:       db,
+	}
+
+	// 优先从 settings 表读取代理配置，回退到 config.toml
+	proxy := s.getProxy()
+	if proxy != "" {
+		proxyURL, err := url.Parse(proxy)
 		if err == nil {
 			transport.Proxy = http.ProxyURL(proxyURL)
 		}
 	}
 
-	return &MikanService{
-		rssToken: cfg.Mikan.RSSToken,
-		proxyURL: cfg.Mikan.Proxy,
-		httpClient: &http.Client{
-			Timeout:   45 * time.Second,
-			Transport: transport,
-		},
+	s.httpClient = &http.Client{
+		Timeout:   45 * time.Second,
+		Transport: transport,
 	}
+
+	return s
+}
+
+// getRSSToken 获取蜜柑 RSS Token（优先从 settings 表读取，回退到 config）
+func (s *MikanService) getRSSToken() string {
+	if s.db != nil {
+		var setting struct {
+			Value string `gorm:"column:value"`
+		}
+		if err := s.db.Table("settings").Where("key = ?", "mikan_rss_token").Select("value").Scan(&setting).Error; err == nil && setting.Value != "" {
+			return setting.Value
+		}
+	}
+	return s.rssToken
+}
+
+// getProxy 获取蜜柑代理地址（优先从 settings 表读取，回退到 config）
+func (s *MikanService) getProxy() string {
+	if s.db != nil {
+		var setting struct {
+			Value string `gorm:"column:value"`
+		}
+		if err := s.db.Table("settings").Where("key = ?", "mikan_proxy").Select("value").Scan(&setting).Error; err == nil && setting.Value != "" {
+			return setting.Value
+		}
+	}
+	return s.proxyURL
 }
 
 // titlePattern 匹配番剧标题的正则 [字幕组] 番剧名 第XX话/集 [分辨率]
@@ -184,11 +217,12 @@ func (s *MikanService) doRequestWithRetry(rssURL string) (*http.Response, error)
 
 // FetchRSS 获取并解析蜜柑计划 RSS
 func (s *MikanService) FetchRSS() (*MikanRSSResponse, error) {
-	if s.rssToken == "" {
+	token := s.getRSSToken()
+	if token == "" {
 		return nil, fmt.Errorf("mikan rss token not configured")
 	}
 
-	rssURL := fmt.Sprintf("https://mikanani.me/RSS/MyBangumi?token=%s", s.rssToken)
+	rssURL := fmt.Sprintf("https://mikanani.me/RSS/MyBangumi?token=%s", token)
 
 	resp, err := s.doRequestWithRetry(rssURL)
 	if err != nil {

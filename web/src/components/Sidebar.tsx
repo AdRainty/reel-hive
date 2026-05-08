@@ -25,6 +25,7 @@ const settingsNav = [
 const adminNav = [
   { label: '用户管理', icon: 'users', path: '/admin/users' },
   { label: '媒体库', icon: 'library', path: '/admin/library' },
+  { label: '系统设置', icon: 'settings', path: '/admin/settings' },
 ]
 
 // 图标映射

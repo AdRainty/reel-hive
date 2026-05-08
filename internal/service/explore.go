@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"time"
 
+	"gorm.io/gorm"
+
 	"github.com/reelhive/reelhive/internal/config"
 )
 
@@ -58,23 +60,39 @@ type TmdbHotShowsResponse struct {
 
 // ExploreService 探索发现服务
 type ExploreService struct {
-	apiKey     string
+	apiKey  string
+	db      *gorm.DB
 	httpClient *http.Client
 }
 
 // NewExploreService 创建探索服务
-func NewExploreService(cfg *config.Config) *ExploreService {
+// 优先使用 settings 表中的配置，不存在则回退到 config.toml
+func NewExploreService(cfg *config.Config, db *gorm.DB) *ExploreService {
 	return &ExploreService{
-		apiKey: cfg.TMDB.APIKey,
+		apiKey: cfg.TMDB.APIKey, // config 兜底值
+		db:     db,
 		httpClient: &http.Client{
 			Timeout: 10 * time.Second,
 		},
 	}
 }
 
+// getAPIKey 获取 TMDB API Key（优先从 settings 表读取，回退到 config）
+func (s *ExploreService) getAPIKey() string {
+	if s.db != nil {
+		var setting struct {
+			Value string `gorm:"column:value"`
+		}
+		if err := s.db.Table("settings").Where("key = ?", "tmdb_api_key").Select("value").Scan(&setting).Error; err == nil && setting.Value != "" {
+			return setting.Value
+		}
+	}
+	return s.apiKey // 回退到 config.toml 中的值
+}
+
 // GetTmdbHotShows 获取 TMDB 热门剧集
 func (s *ExploreService) GetTmdbHotShows(page, pageSize int) (*TmdbHotShowsResponse, error) {
-	if s.apiKey == "" {
+	if s.getAPIKey() == "" {
 		return nil, ErrTmdbNotConfigured
 	}
 
@@ -92,7 +110,7 @@ func (s *ExploreService) GetTmdbHotShows(page, pageSize int) (*TmdbHotShowsRespo
 	// 构造 TMDB API 请求
 	url := fmt.Sprintf(
 		"https://api.themoviedb.org/3/tv/popular?api_key=%s&language=zh-CN&page=%d",
-		s.apiKey, page,
+		s.getAPIKey(), page,
 	)
 
 	resp, err := s.httpClient.Get(url)
@@ -160,13 +178,13 @@ func (s *ExploreService) GetTmdbHotShows(page, pageSize int) (*TmdbHotShowsRespo
 
 // GetTmdbShowDetail 获取 TMDB 剧集详情（含演员和分类）
 func (s *ExploreService) GetTmdbShowDetail(tmdbID int) (*TmdbShowDetail, error) {
-	if s.apiKey == "" {
+	if s.getAPIKey() == "" {
 		return nil, ErrTmdbNotConfigured
 	}
 
 	url := fmt.Sprintf(
 		"https://api.themoviedb.org/3/tv/%d?api_key=%s&language=zh-CN&append_to_response=credits",
-		tmdbID, s.apiKey,
+		tmdbID, s.getAPIKey(),
 	)
 
 	resp, err := s.httpClient.Get(url)
@@ -280,13 +298,13 @@ type TmdbGenre struct {
 
 // GetTmdbTVGenres 获取 TMDB 电视剧分类列表
 func (s *ExploreService) GetTmdbTVGenres() ([]TmdbGenre, error) {
-	if s.apiKey == "" {
+	if s.getAPIKey() == "" {
 		return nil, ErrTmdbNotConfigured
 	}
 
 	uri := fmt.Sprintf(
 		"https://api.themoviedb.org/3/genre/tv/list?api_key=%s&language=zh-CN",
-		s.apiKey,
+		s.getAPIKey(),
 	)
 
 	resp, err := s.httpClient.Get(uri)
@@ -311,7 +329,7 @@ func (s *ExploreService) GetTmdbTVGenres() ([]TmdbGenre, error) {
 
 // DiscoverTmdbShows 搜索/发现 TMDB 剧集
 func (s *ExploreService) DiscoverTmdbShows(query, language string, genreID, year, page, pageSize int) (*TmdbHotShowsResponse, error) {
-	if s.apiKey == "" {
+	if s.getAPIKey() == "" {
 		return nil, ErrTmdbNotConfigured
 	}
 
@@ -331,7 +349,7 @@ func (s *ExploreService) DiscoverTmdbShows(query, language string, genreID, year
 	}
 
 	params := url.Values{}
-	params.Set("api_key", s.apiKey)
+	params.Set("api_key", s.getAPIKey())
 	params.Set("language", "zh-CN")
 	params.Set("page", fmt.Sprintf("%d", page))
 

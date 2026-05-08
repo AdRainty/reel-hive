@@ -7,6 +7,7 @@ import MediaListPage from '../pages/media/MediaListPage'
 import MediaDetailPage from '../pages/media/MediaDetailPage'
 import AdminUsersPage from '../pages/admin/AdminUsersPage'
 import AdminLibraryPage from '../pages/admin/AdminLibraryPage'
+import AdminSettingsPage from '../pages/admin/AdminSettingsPage'
 import SettingsPage from '../pages/SettingsPage'
 import TmdbHotPage from '../pages/explore/TmdbHotPage'
 import TmdbShowDetailPage from '../pages/explore/TmdbShowDetailPage'
@@ -84,6 +85,10 @@ const router = createBrowserRouter([
       {
         path: 'admin/library',
         element: <AdminLibraryPage />,
+      },
+      {
+        path: 'admin/settings',
+        element: <AdminSettingsPage />,
       },
     ],
   },
