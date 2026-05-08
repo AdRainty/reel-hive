@@ -127,7 +127,6 @@ func main() {
 		// 媒体库管理路由（仅管理员可访问）
 		protected.GET("/library/paths", middleware.RoleAuth("admin"), libraryHandler.GetPaths)
 		protected.POST("/library/paths", middleware.RoleAuth("admin"), libraryHandler.SetPaths)
-			protected.GET("/library/browse", middleware.RoleAuth("admin"), libraryHandler.Browse)
 		protected.POST("/library/paths/add", middleware.RoleAuth("admin"), libraryHandler.AddPath)
 		protected.POST("/library/paths/remove", middleware.RoleAuth("admin"), libraryHandler.RemovePath)
 

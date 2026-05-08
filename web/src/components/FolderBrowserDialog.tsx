@@ -25,7 +25,7 @@ export default function FolderBrowserDialog({ visible, initialPath, onSelect, on
     try {
       const token = localStorage.getItem('token')
       const params = path ? `?path=${encodeURIComponent(path)}` : ''
-      const res = await fetch(`/api/v1/library/browse${params}`, {
+      const res = await fetch(`/api/v1/scan/dirs${params}`, {
         headers: { Authorization: `Bearer ${token}` },
       })
       if (!res.ok) {
@@ -34,8 +34,8 @@ export default function FolderBrowserDialog({ visible, initialPath, onSelect, on
         return
       }
       const data = await res.json()
-      setItems(data.items || [])
-      setCurrentPath(data.path || path)
+      setItems(data.dirs || [])
+      setCurrentPath(data.current || path)
       setParentPath(data.parent || '')
     } catch {
       setError('网络错误')

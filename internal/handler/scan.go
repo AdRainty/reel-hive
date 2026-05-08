@@ -88,13 +88,20 @@ type DirEntry struct {
 // ListDirectories 列出指定路径下的目录（用于前端文件夹选择）
 func (h *ScanHandler) ListDirectories(c *gin.Context) {
 	basePath := c.Query("path")
+
+	// 未提供路径时，列出可用驱动器（Windows）或根目录（Unix）
 	if basePath == "" {
-		// 默认列出根目录或常用路径
-		if runtimeGOOS == "windows" {
-			basePath = "/"
-		} else {
-			basePath = "/"
+		roots := listRoots()
+		dirs := make([]DirEntry, len(roots))
+		for i, r := range roots {
+			dirs[i] = DirEntry{
+				Name:  r["name"],
+				Path:  r["path"],
+				IsDir: true,
+			}
 		}
+		c.JSON(http.StatusOK, gin.H{"dirs": dirs, "current": "", "parent": ""})
+		return
 	}
 
 	// 安全检查：防止路径遍历
@@ -108,17 +115,18 @@ func (h *ScanHandler) ListDirectories(c *gin.Context) {
 
 	var dirs []DirEntry
 	for _, entry := range entries {
-		info, err := entry.Info()
-		if err != nil {
-			continue
-		}
 		// 只返回目录，跳过隐藏目录
-		if entry.IsDir() && len(entry.Name()) > 0 && entry.Name()[0] != '.' {
+		if entry.IsDir() && len(entry.Name()) > 0 && entry.Name()[0] != '.' && entry.Name()[0] != '$' {
+			info, _ := entry.Info()
+			size := int64(0)
+			if info != nil {
+				size = info.Size()
+			}
 			dirs = append(dirs, DirEntry{
 				Name:  entry.Name(),
 				Path:  filepath.Join(cleanPath, entry.Name()),
 				IsDir: true,
-				Size:  info.Size(),
+				Size:  size,
 			})
 		}
 	}
@@ -128,16 +136,31 @@ func (h *ScanHandler) ListDirectories(c *gin.Context) {
 		return dirs[i].Name < dirs[j].Name
 	})
 
-	c.JSON(http.StatusOK, gin.H{"dirs": dirs, "current": cleanPath})
+	// 计算上级路径
+	parent := filepath.Dir(cleanPath)
+	if parent == cleanPath {
+		parent = ""
+	}
+
+	c.JSON(http.StatusOK, gin.H{"dirs": dirs, "current": cleanPath, "parent": parent})
 }
 
-var runtimeGOOS string
-
-func init() {
-	// 通过 os 包获取运行平台
-	if filepath.Separator == '\\' {
-		runtimeGOOS = "windows"
-	} else {
-		runtimeGOOS = "linux"
+func listRoots() []map[string]string {
+	var roots []map[string]string
+	for _, drive := range "ABCDEFGHIJKLMNOPQRSTUVWXYZ" {
+		p := string(drive) + ":\\"
+		if _, err := os.Stat(p); err == nil {
+			roots = append(roots, map[string]string{
+				"name": string(drive) + "盘",
+				"path": p,
+			})
+		}
 	}
+	if len(roots) == 0 {
+		roots = append(roots, map[string]string{
+			"name": "根目录",
+			"path": "/",
+		})
+	}
+	return roots
 }
