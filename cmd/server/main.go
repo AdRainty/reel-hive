@@ -48,6 +48,9 @@ func main() {
 	gin.SetMode(cfg.Server.Mode)
 	r := gin.Default()
 
+	// 静态文件服务 - 头像目录
+	r.Static("/data/avatars", "./data/avatars")
+
 	// 公开路由（无需认证）
 	public := r.Group("/api/v1")
 	{
@@ -70,28 +73,34 @@ func main() {
 			})
 		})
 
+		// 用户资料管理（当前登录用户）
+		protected.GET("/user/profile", userHandler.GetProfile)
+		protected.PUT("/user/profile", userHandler.UpdateProfile)
+		protected.PUT("/user/password", userHandler.ChangePassword)
+		protected.POST("/user/avatar", userHandler.UploadAvatar)
+
 		// 媒体相关路由
 		protected.GET("/media", mediaHandler.List)
 		protected.GET("/media/:id", mediaHandler.GetDetail)
 		protected.DELETE("/media/:id", mediaHandler.Delete)
 		protected.GET("/media/stats", mediaHandler.Stats)
 
-		// 扫描任务相关路由
-		protected.POST("/scan", scanHandler.StartScan)
-		protected.GET("/scan/tasks", scanHandler.ListScanTasks)
-		protected.GET("/scan/tasks/:id", scanHandler.GetScanTask)
-		protected.GET("/scan/dirs", scanHandler.ListDirectories)
+		// 扫描任务相关路由（仅管理员可访问）
+		protected.POST("/scan", middleware.RoleAuth("admin"), scanHandler.StartScan)
+		protected.GET("/scan/tasks", middleware.RoleAuth("admin"), scanHandler.ListScanTasks)
+		protected.GET("/scan/tasks/:id", middleware.RoleAuth("admin"), scanHandler.GetScanTask)
+		protected.GET("/scan/dirs", middleware.RoleAuth("admin"), scanHandler.ListDirectories)
 
-		// 用户管理路由
-		protected.GET("/users", userHandler.ListUsers)
-		protected.PUT("/users/:id/role", userHandler.UpdateRole)
-		protected.DELETE("/users/:id", userHandler.DeleteUser)
+		// 用户管理路由（仅管理员可访问）
+		protected.GET("/users", middleware.RoleAuth("admin"), userHandler.ListUsers)
+		protected.PUT("/users/:id/role", middleware.RoleAuth("admin"), userHandler.UpdateRole)
+		protected.DELETE("/users/:id", middleware.RoleAuth("admin"), userHandler.DeleteUser)
 
-		// 媒体库管理路由
-		protected.GET("/library/paths", libraryHandler.GetPaths)
-		protected.POST("/library/paths", libraryHandler.SetPaths)
-		protected.POST("/library/paths/add", libraryHandler.AddPath)
-		protected.POST("/library/paths/remove", libraryHandler.RemovePath)
+		// 媒体库管理路由（仅管理员可访问）
+		protected.GET("/library/paths", middleware.RoleAuth("admin"), libraryHandler.GetPaths)
+		protected.POST("/library/paths", middleware.RoleAuth("admin"), libraryHandler.SetPaths)
+		protected.POST("/library/paths/add", middleware.RoleAuth("admin"), libraryHandler.AddPath)
+		protected.POST("/library/paths/remove", middleware.RoleAuth("admin"), libraryHandler.RemovePath)
 	}
 
 	// 健康检查

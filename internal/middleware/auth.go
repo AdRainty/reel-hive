@@ -54,3 +54,34 @@ func JWTAuth(cfg *config.Config) gin.HandlerFunc {
 		c.Next()
 	}
 }
+
+// RoleAuth 角色权限中间件，检查用户是否拥有指定角色
+// 用法：RoleAuth("admin") 或 RoleAuth("admin", "member")
+func RoleAuth(roles ...string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		userRole, exists := c.Get("role")
+		if !exists {
+			c.JSON(http.StatusForbidden, gin.H{"error": "无法获取用户角色"})
+			c.Abort()
+			return
+		}
+
+		roleStr, ok := userRole.(string)
+		if !ok {
+			c.JSON(http.StatusForbidden, gin.H{"error": "用户角色信息异常"})
+			c.Abort()
+			return
+		}
+
+		// 检查用户角色是否在允许列表中
+		for _, r := range roles {
+			if r == roleStr {
+				c.Next()
+				return
+			}
+		}
+
+		c.JSON(http.StatusForbidden, gin.H{"error": "无权限执行此操作"})
+		c.Abort()
+	}
+}

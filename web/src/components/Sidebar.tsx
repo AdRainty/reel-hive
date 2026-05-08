@@ -9,6 +9,11 @@ const contentNav = [
   { label: '照片', icon: 'photo', path: '/photos' },
 ]
 
+// 个人设置
+const settingsNav = [
+  { label: '个人设置', icon: 'settings', path: '/settings' },
+]
+
 // 系统管理菜单
 const adminNav = [
   { label: '用户管理', icon: 'users', path: '/admin/users' },
@@ -52,6 +57,12 @@ const iconMap: Record<string, React.ReactNode> = {
       <path d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
     </svg>
   ),
+  settings: (
+    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+      <path d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  ),
 }
 
 // 侧边栏导航
@@ -81,6 +92,12 @@ export default function Sidebar() {
         {/* 内容导航 */}
         <ul className="space-y-1">
           {renderItems(contentNav)}
+        </ul>
+        {/* 分隔线 */}
+        <div className="my-3 border-t border-border-color" />
+        {/* 个人设置 */}
+        <ul className="space-y-1">
+          {renderItems(settingsNav)}
         </ul>
         {/* 分隔线 */}
         <div className="my-3 border-t border-border-color" />
