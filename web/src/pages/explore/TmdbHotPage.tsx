@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { Link } from 'react-router-dom'
 
 interface TmdbHotShow {
   tmdb_id: number
@@ -61,11 +62,6 @@ export default function TmdbHotPage() {
     fetchShows(1)
   }, [])
 
-  // 跳转到 TMDB 详情页
-  const openTmdbLink = (tmdbId: number) => {
-    window.open(`https://www.themoviedb.org/tv/${tmdbId}`, '_blank')
-  }
-
   return (
     <div>
       {/* 页头 */}
@@ -107,9 +103,9 @@ export default function TmdbHotPage() {
           {/* 剧集网格 */}
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
             {shows.map((item) => (
-              <div
+              <Link
                 key={item.tmdb_id}
-                onClick={() => openTmdbLink(item.tmdb_id)}
+                to={`/explore/tmdb-hot/${item.tmdb_id}`}
                 className="group cursor-pointer"
               >
                 {/* 海报 */}
@@ -145,7 +141,7 @@ export default function TmdbHotPage() {
                     {new Date(item.first_air_date).getFullYear()}
                   </p>
                 )}
-              </div>
+              </Link>
             ))}
           </div>
 

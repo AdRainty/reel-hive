@@ -36,3 +36,24 @@ func (h *ExploreHandler) TmdbHotShows(c *gin.Context) {
 
 	c.JSON(http.StatusOK, result)
 }
+
+// TmdbShowDetail 获取 TMDB 剧集详情
+func (h *ExploreHandler) TmdbShowDetail(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "无效的剧集 ID"})
+		return
+	}
+
+	detail, err := h.exploreService.GetTmdbShowDetail(id)
+	if err != nil {
+		if errors.Is(err, service.ErrTmdbNotConfigured) {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "TMDB API 未配置"})
+			return
+		}
+		c.JSON(http.StatusBadGateway, gin.H{"error": "获取剧集详情失败"})
+		return
+	}
+
+	c.JSON(http.StatusOK, detail)
+}

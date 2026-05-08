@@ -12,7 +12,7 @@ export default function Layout() {
         {/* 侧边栏 */}
         <Sidebar />
         {/* 主内容区 */}
-        <main className="flex-1 p-6 ml-64">
+        <main className="flex-1 p-6 ml-64 pt-20">
           <Outlet />
         </main>
       </div>

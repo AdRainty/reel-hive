@@ -12,6 +12,28 @@ import (
 // ErrTmdbNotConfigured TMDB API 未配置
 var ErrTmdbNotConfigured = fmt.Errorf("tmdb api key not configured")
 
+// TmdbShowDetail TMDB 剧集详情
+type TmdbShowDetail struct {
+	TmdbID       int      `json:"tmdb_id"`
+	Title        string   `json:"title"`
+	OriginalName string   `json:"original_name"`
+	Overview     string   `json:"overview"`
+	Tagline      string   `json:"tagline"`
+	PosterURL    string   `json:"poster_url"`
+	BackdropURL  string   `json:"backdrop_url"`
+	FirstAirDate string   `json:"first_air_date"`
+	LastAirDate  string   `json:"last_air_date"`
+	Status       string   `json:"status"`
+	VoteAverage  float64  `json:"vote_average"`
+	VoteCount    int      `json:"vote_count"`
+	Seasons      int      `json:"seasons"`
+	Episodes     int      `json:"episodes"`
+	Genres       []string `json:"genres"`
+	Cast         []string `json:"cast"`
+	Networks     []string `json:"networks"`
+	Homepage     string   `json:"homepage"`
+}
+
 // TmdbHotShow TMDB 热门剧集条目
 type TmdbHotShow struct {
 	TmdbID       int     `json:"tmdb_id"`
@@ -133,4 +155,118 @@ func (s *ExploreService) GetTmdbHotShows(page, pageSize int) (*TmdbHotShowsRespo
 		PageSize:   pageSize,
 		TotalPages: tmdbResp.TotalPages,
 	}, nil
+}
+
+// GetTmdbShowDetail 获取 TMDB 剧集详情（含演员和分类）
+func (s *ExploreService) GetTmdbShowDetail(tmdbID int) (*TmdbShowDetail, error) {
+	if s.apiKey == "" {
+		return nil, ErrTmdbNotConfigured
+	}
+
+	url := fmt.Sprintf(
+		"https://api.themoviedb.org/3/tv/%d?api_key=%s&language=zh-CN&append_to_response=credits",
+		tmdbID, s.apiKey,
+	)
+
+	resp, err := s.httpClient.Get(url)
+	if err != nil {
+		return nil, fmt.Errorf("tmdb request failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("tmdb api returned status %d", resp.StatusCode)
+	}
+
+	var raw struct {
+		ID           int    `json:"id"`
+		Name         string `json:"name"`
+		OriginalName string `json:"original_name"`
+		Overview     string `json:"overview"`
+		Tagline      string `json:"tagline"`
+		PosterPath   string `json:"poster_path"`
+		BackdropPath string `json:"backdrop_path"`
+		FirstAirDate string `json:"first_air_date"`
+		LastAirDate  string `json:"last_air_date"`
+		Status       string `json:"status"`
+		VoteAverage  float64 `json:"vote_average"`
+		VoteCount    int     `json:"vote_count"`
+		Seasons      []struct {
+			Name string `json:"name"`
+		} `json:"seasons"`
+		NumberOfEpisodes int `json:"number_of_episodes"`
+		Genres           []struct {
+			Name string `json:"name"`
+		} `json:"genres"`
+		Networks []struct {
+			Name string `json:"name"`
+		} `json:"networks"`
+		Credits struct {
+			Cast []struct {
+				Name string `json:"name"`
+			} `json:"cast"`
+		} `json:"credits"`
+		Homepage string `json:"homepage"`
+	}
+
+	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
+		return nil, fmt.Errorf("failed to decode tmdb response: %w", err)
+	}
+
+	// 季节数（排除第0季"特别篇"等）
+	seasonCount := 0
+	for _, s := range raw.Seasons {
+		if s.Name != "特别篇" && s.Name != "Specials" {
+			seasonCount++
+		}
+	}
+
+	// 提取类型名称
+	genres := make([]string, 0, len(raw.Genres))
+	for _, g := range raw.Genres {
+		genres = append(genres, g.Name)
+	}
+
+	// 提取演员（最多12位）
+	cast := make([]string, 0, len(raw.Credits.Cast))
+	for i, c := range raw.Credits.Cast {
+		if i >= 12 {
+			break
+		}
+		cast = append(cast, c.Name)
+	}
+
+	// 提取播映网络
+	networks := make([]string, 0, len(raw.Networks))
+	for _, n := range raw.Networks {
+		networks = append(networks, n.Name)
+	}
+
+	detail := &TmdbShowDetail{
+		TmdbID:       raw.ID,
+		Title:        raw.Name,
+		OriginalName: raw.OriginalName,
+		Overview:     raw.Overview,
+		Tagline:      raw.Tagline,
+		FirstAirDate: raw.FirstAirDate,
+		LastAirDate:  raw.LastAirDate,
+		Status:       raw.Status,
+		VoteAverage:  raw.VoteAverage,
+		VoteCount:    raw.VoteCount,
+		Seasons:      seasonCount,
+		Episodes:     raw.NumberOfEpisodes,
+		Genres:       genres,
+		Cast:         cast,
+		Networks:     networks,
+		Homepage:     raw.Homepage,
+	}
+
+	if raw.PosterPath != "" {
+		detail.PosterURL = "https://image.tmdb.org/t/p/w500" + raw.PosterPath
+	}
+	if raw.BackdropPath != "" {
+		detail.BackdropURL = "https://image.tmdb.org/t/p/w1280" + raw.BackdropPath
+	}
+
+	return detail, nil
 }

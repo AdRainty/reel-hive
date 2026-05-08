@@ -9,6 +9,7 @@ import AdminUsersPage from '../pages/admin/AdminUsersPage'
 import AdminLibraryPage from '../pages/admin/AdminLibraryPage'
 import SettingsPage from '../pages/SettingsPage'
 import TmdbHotPage from '../pages/explore/TmdbHotPage'
+import TmdbShowDetailPage from '../pages/explore/TmdbShowDetailPage'
 
 // 检查是否已登录的路由守卫
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -61,6 +62,10 @@ const router = createBrowserRouter([
       {
         path: 'explore/tmdb-hot',
         element: <TmdbHotPage />,
+      },
+      {
+        path: 'explore/tmdb-hot/:id',
+        element: <TmdbShowDetailPage />,
       },
       {
         path: 'settings',
