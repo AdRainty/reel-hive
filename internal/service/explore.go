@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/reelhive/reelhive/internal/config"
@@ -269,4 +270,143 @@ func (s *ExploreService) GetTmdbShowDetail(tmdbID int) (*TmdbShowDetail, error) 
 	}
 
 	return detail, nil
+}
+
+// TmdbGenre TMDB 分类
+type TmdbGenre struct {
+	ID   int    `json:"id"`
+	Name string `json:"name"`
+}
+
+// GetTmdbTVGenres 获取 TMDB 电视剧分类列表
+func (s *ExploreService) GetTmdbTVGenres() ([]TmdbGenre, error) {
+	if s.apiKey == "" {
+		return nil, ErrTmdbNotConfigured
+	}
+
+	uri := fmt.Sprintf(
+		"https://api.themoviedb.org/3/genre/tv/list?api_key=%s&language=zh-CN",
+		s.apiKey,
+	)
+
+	resp, err := s.httpClient.Get(uri)
+	if err != nil {
+		return nil, fmt.Errorf("tmdb genre request failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("tmdb genre api returned status %d", resp.StatusCode)
+	}
+
+	var raw struct {
+		Genres []TmdbGenre `json:"genres"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
+		return nil, fmt.Errorf("failed to decode genre response: %w", err)
+	}
+
+	return raw.Genres, nil
+}
+
+// DiscoverTmdbShows 搜索/发现 TMDB 剧集
+func (s *ExploreService) DiscoverTmdbShows(query, language string, genreID, year, page, pageSize int) (*TmdbHotShowsResponse, error) {
+	if s.apiKey == "" {
+		return nil, ErrTmdbNotConfigured
+	}
+
+	if page <= 0 {
+		page = 1
+	}
+	if pageSize <= 0 {
+		pageSize = 20
+	}
+	if pageSize > 100 {
+		pageSize = 100
+	}
+
+	baseURL := "https://api.themoviedb.org/3/discover/tv"
+	if query != "" {
+		baseURL = "https://api.themoviedb.org/3/search/tv"
+	}
+
+	params := url.Values{}
+	params.Set("api_key", s.apiKey)
+	params.Set("language", "zh-CN")
+	params.Set("page", fmt.Sprintf("%d", page))
+
+	if query != "" {
+		params.Set("query", query)
+		if year > 0 {
+			params.Set("first_air_date_year", fmt.Sprintf("%d", year))
+		}
+	} else {
+		params.Set("sort_by", "popularity.desc")
+		if genreID > 0 {
+			params.Set("with_genres", fmt.Sprintf("%d", genreID))
+		}
+		if year > 0 {
+			params.Set("first_air_date_year", fmt.Sprintf("%d", year))
+		}
+		if language != "" {
+			params.Set("with_original_language", language)
+		}
+	}
+
+	resp, err := s.httpClient.Get(baseURL + "?" + params.Encode())
+	if err != nil {
+		return nil, fmt.Errorf("tmdb discover request failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("tmdb discover api returned status %d", resp.StatusCode)
+	}
+
+	var raw struct {
+		Page       int `json:"page"`
+		TotalPages int `json:"total_pages"`
+		TotalItems int `json:"total_results"`
+		Results    []struct {
+			ID           int     `json:"id"`
+			Name         string  `json:"name"`
+			Overview     string  `json:"overview"`
+			PosterPath   string  `json:"poster_path"`
+			BackdropPath string  `json:"backdrop_path"`
+			FirstAirDate string  `json:"first_air_date"`
+			VoteAverage  float64 `json:"vote_average"`
+			VoteCount    int     `json:"vote_count"`
+		} `json:"results"`
+	}
+
+	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
+		return nil, fmt.Errorf("failed to decode discover response: %w", err)
+	}
+
+	items := make([]TmdbHotShow, 0, len(raw.Results))
+	for _, r := range raw.Results {
+		item := TmdbHotShow{
+			TmdbID:       r.ID,
+			Title:        r.Name,
+			Overview:     r.Overview,
+			FirstAirDate: r.FirstAirDate,
+			VoteAverage:  r.VoteAverage,
+			VoteCount:    r.VoteCount,
+		}
+		if r.PosterPath != "" {
+			item.PosterURL = "https://image.tmdb.org/t/p/w500" + r.PosterPath
+		}
+		if r.BackdropPath != "" {
+			item.BackdropURL = "https://image.tmdb.org/t/p/w1280" + r.BackdropPath
+		}
+		items = append(items, item)
+	}
+
+	return &TmdbHotShowsResponse{
+		Items:      items,
+		Total:      raw.TotalItems,
+		Page:       raw.Page,
+		PageSize:   pageSize,
+		TotalPages: raw.TotalPages,
+	}, nil
 }

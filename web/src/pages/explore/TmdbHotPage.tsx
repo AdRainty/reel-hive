@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 
 interface TmdbHotShow {
@@ -20,12 +20,68 @@ interface TmdbHotShowsResponse {
   total_pages: number
 }
 
+interface TmdbGenre {
+  id: number
+  name: string
+}
+
+// 地区/语言选项
+const languageOptions = [
+  { label: '不限', value: '' },
+  { label: '中国大陆', value: 'zh' },
+  { label: '韩国', value: 'ko' },
+  { label: '日本', value: 'ja' },
+  { label: '美国', value: 'en' },
+  { label: '泰国', value: 'th' },
+  { label: '印度', value: 'hi' },
+  { label: '法国', value: 'fr' },
+  { label: '德国', value: 'de' },
+  { label: '西班牙', value: 'es' },
+]
+
+// 年份选项
+const currentYear = new Date().getFullYear()
+const yearOptions = Array.from({ length: 30 }, (_, i) => ({
+  label: String(currentYear - i),
+  value: String(currentYear - i),
+}))
+
 export default function TmdbHotPage() {
   const [shows, setShows] = useState<TmdbHotShow[]>([])
   const [loading, setLoading] = useState(true)
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
   const [error, setError] = useState('')
+
+  // 搜索和筛选状态
+  const [searchQuery, setSearchQuery] = useState('')
+  const [searchInput, setSearchInput] = useState('')
+  const [genres, setGenres] = useState<TmdbGenre[]>([])
+  const [genreID, setGenreID] = useState('')
+  const [year, setYear] = useState('')
+  const [language, setLanguage] = useState('')
+
+  // 是否有筛选条件（搜索或筛选项）
+  const hasFilters = searchQuery !== '' || genreID !== '' || year !== '' || language !== ''
+
+  // 加载分类列表
+  useEffect(() => {
+    const fetchGenres = async () => {
+      try {
+        const token = localStorage.getItem('token')
+        const res = await fetch('/api/v1/explore/tmdb-genres', {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        if (res.ok) {
+          const data = await res.json()
+          setGenres(data.items || [])
+        }
+      } catch {
+        // 静默失败，分类列表为可选
+      }
+    }
+    fetchGenres()
+  }, [])
 
   const fetchShows = async (p: number) => {
     setLoading(true)
@@ -37,13 +93,25 @@ export default function TmdbHotPage() {
         page_size: '20',
       })
 
-      const res = await fetch(`/api/v1/explore/tmdb-hot?${params}`, {
+      // 有筛选条件时使用 discover 接口，否则用热门接口
+      const endpoint = hasFilters
+        ? '/api/v1/explore/tmdb-discover'
+        : '/api/v1/explore/tmdb-hot'
+
+      if (hasFilters) {
+        if (searchQuery) params.set('query', searchQuery)
+        if (genreID) params.set('genre_id', genreID)
+        if (year) params.set('year', year)
+        if (language) params.set('language', language)
+      }
+
+      const res = await fetch(`${endpoint}?${params}`, {
         headers: { Authorization: `Bearer ${token}` },
       })
 
       if (!res.ok) {
         const data = await res.json()
-        setError(data.error || '获取热门剧集失败')
+        setError(data.error || '获取剧集失败')
         return
       }
 
@@ -62,14 +130,120 @@ export default function TmdbHotPage() {
     fetchShows(1)
   }, [])
 
+  // 搜索提交
+  const handleSearch = (e: FormEvent) => {
+    e.preventDefault()
+    setSearchQuery(searchInput)
+    setTimeout(() => fetchShows(1), 0)
+  }
+
+  // 筛选条件变化时重新加载
+  useEffect(() => {
+    if (searchQuery !== '' || genreID !== '' || year !== '' || language !== '') {
+      fetchShows(1)
+    }
+  }, [searchQuery, genreID, year, language])
+
+  // 清除所有筛选
+  const clearFilters = () => {
+    setSearchQuery('')
+    setSearchInput('')
+    setGenreID('')
+    setYear('')
+    setLanguage('')
+    setTimeout(() => fetchShows(1), 0)
+  }
+
   return (
     <div>
-      {/* 页头 */}
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-text-primary">TMDB 热门剧集</h1>
-        <p className="text-text-secondary mt-1 text-sm">
-          来自 TMDB 的全球热门电视剧推荐
-        </p>
+      {/* 页头：标题 + 搜索栏 */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
+        <div>
+          <h1 className="text-2xl font-bold text-text-primary">
+            {hasFilters ? '搜索剧集' : 'TMDB 热门剧集'}
+          </h1>
+          <p className="text-text-secondary mt-1 text-sm">
+            {hasFilters
+              ? `找到 ${shows.length} 个结果`
+              : '来自 TMDB 的全球热门电视剧推荐'}
+          </p>
+        </div>
+        {/* 搜索框 */}
+        <form onSubmit={handleSearch} className="flex-shrink-0">
+          <div className="relative">
+            <svg
+              className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-secondary"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
+              <circle cx="11" cy="11" r="8" />
+              <path d="M21 21l-4.35-4.35" />
+            </svg>
+            <input
+              type="text"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              className="w-64 pl-9 pr-4 py-2 rounded-xl border border-border-color bg-bg-base text-text-primary text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-colors"
+              placeholder="搜索剧集名称..."
+            />
+          </div>
+        </form>
+      </div>
+
+      {/* 筛选栏 */}
+      <div className="flex flex-wrap items-center gap-3 mb-6 pb-4 border-b border-border-color">
+        {/* 类型筛选 */}
+        <select
+          value={genreID}
+          onChange={(e) => setGenreID(e.target.value)}
+          className="px-3 py-2 rounded-xl border border-border-color bg-bg-base text-text-primary text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500"
+        >
+          <option value="">全部类型</option>
+          {genres.map((g) => (
+            <option key={g.id} value={g.id}>
+              {g.name}
+            </option>
+          ))}
+        </select>
+
+        {/* 年份筛选 */}
+        <select
+          value={year}
+          onChange={(e) => setYear(e.target.value)}
+          className="px-3 py-2 rounded-xl border border-border-color bg-bg-base text-text-primary text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500"
+        >
+          <option value="">全部年份</option>
+          {yearOptions.map((y) => (
+            <option key={y.value} value={y.value}>
+              {y.label}
+            </option>
+          ))}
+        </select>
+
+        {/* 地区筛选 */}
+        <select
+          value={language}
+          onChange={(e) => setLanguage(e.target.value)}
+          className="px-3 py-2 rounded-xl border border-border-color bg-bg-base text-text-primary text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500"
+        >
+          {languageOptions.map((l) => (
+            <option key={l.value} value={l.value}>
+              {l.label}
+            </option>
+          ))}
+        </select>
+
+        {/* 清除筛选 */}
+        {hasFilters && (
+          <button
+            onClick={clearFilters}
+            className="px-3 py-2 rounded-xl text-sm text-text-secondary hover:text-text-primary hover:bg-bg-hover transition-colors"
+          >
+            清除筛选
+          </button>
+        )}
       </div>
 
       {/* 错误提示 */}
@@ -93,10 +267,14 @@ export default function TmdbHotPage() {
         /* 空状态 */
         <div className="flex flex-col items-center justify-center py-20 text-text-secondary">
           <svg className="w-16 h-16 mb-4 opacity-50" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1}>
-            <path d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+            <path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
-          <p className="text-lg font-medium">暂无热门剧集</p>
-          <p className="text-sm mt-1">请检查 TMDB API 配置或稍后再试</p>
+          <p className="text-lg font-medium">
+            {hasFilters ? '没有找到匹配的剧集' : '暂无热门剧集'}
+          </p>
+          <p className="text-sm mt-1">
+            {hasFilters ? '请尝试其他筛选条件' : '请检查 TMDB API 配置或稍后再试'}
+          </p>
         </div>
       ) : (
         <>

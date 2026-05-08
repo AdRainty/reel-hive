@@ -78,6 +78,8 @@ func main() {
 		// 探索发现路由
 		protected.GET("/explore/tmdb-hot", exploreHandler.TmdbHotShows)
 		protected.GET("/explore/tmdb-hot/:id", exploreHandler.TmdbShowDetail)
+		protected.GET("/explore/tmdb-discover", exploreHandler.TmdbDiscover)
+		protected.GET("/explore/tmdb-genres", exploreHandler.TmdbGenres)
 
 		// 用户资料管理（当前登录用户）
 		protected.GET("/user/profile", userHandler.GetProfile)
