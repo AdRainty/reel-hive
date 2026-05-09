@@ -5,6 +5,7 @@ import HomePage from '../pages/Home'
 import LoginPage from '../pages/auth/LoginPage'
 import MediaListPage from '../pages/media/MediaListPage'
 import MediaDetailPage from '../pages/media/MediaDetailPage'
+import PlayPage from '../pages/media/PlayPage'
 import AdminUsersPage from '../pages/admin/AdminUsersPage'
 import AdminLibraryPage from '../pages/admin/AdminLibraryPage'
 import AdminSettingsPage from '../pages/admin/AdminSettingsPage'
@@ -48,6 +49,10 @@ const router = createBrowserRouter([
       {
         path: 'media/:id',
         element: <MediaDetailPage />,
+      },
+      {
+        path: 'media/:id/play',
+        element: <PlayPage />,
       },
       // 探索发现
       {

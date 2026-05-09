@@ -240,12 +240,17 @@ export default function MediaDetailPage() {
 
           {/* 操作按钮 */}
           <div className="flex gap-3 mb-6">
-            <button className="px-5 py-2.5 rounded-xl bg-primary-500 text-white font-medium hover:bg-primary-600 transition-colors flex items-center gap-2">
-              <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M8 5v14l11-7z" />
-              </svg>
-              播放
-            </button>
+            {(media.type === 'movie' || media.type === 'show') && (
+              <button
+                onClick={() => navigate(`/media/${media.id}/play`)}
+                className="px-5 py-2.5 rounded-xl bg-primary-500 text-white font-medium hover:bg-primary-600 transition-colors flex items-center gap-2"
+              >
+                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M8 5v14l11-7z" />
+                </svg>
+                播放
+              </button>
+            )}
             {isAdmin && (media.type === 'movie' || media.type === 'show') && (
               <>
                 <button

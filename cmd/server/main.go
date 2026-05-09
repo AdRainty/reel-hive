@@ -39,6 +39,7 @@ func main() {
 	authHandler := handler.NewAuthHandler(authService)
 	mediaService := service.NewMediaService(database.DB)
 	mediaHandler := handler.NewMediaHandler(mediaService, exploreService)
+	streamHandler := handler.NewStreamHandler(mediaService)
 	scannerService := service.NewScannerService(database.DB)
 	scanHandler := handler.NewScanHandler(scannerService)
 	userService := service.NewUserService(database.DB)
@@ -103,6 +104,8 @@ func main() {
 		protected.GET("/media", mediaHandler.List)
 		protected.GET("/media/stats", mediaHandler.Stats)
 		protected.GET("/media/search", mediaHandler.Search)
+		// 媒体流播放路由
+		protected.GET("/media/:id/stream", streamHandler.ServeVideo)
 		protected.GET("/media/:id", mediaHandler.GetDetail)
 		protected.DELETE("/media/:id", middleware.RoleAuth("admin"), mediaHandler.Delete)
 
