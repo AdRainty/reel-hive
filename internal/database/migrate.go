@@ -15,6 +15,8 @@ func AutoMigrate() error {
 		&model.Settings{},
 		&model.Media{},
 		&model.ScanTask{},
+		&model.Collection{},
+		&model.CollectionItem{},
 	)
 	if err != nil {
 		return err

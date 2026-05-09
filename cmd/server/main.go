@@ -38,7 +38,8 @@ func main() {
 	authService := service.NewAuthService(database.DB, cfg)
 	authHandler := handler.NewAuthHandler(authService)
 	mediaService := service.NewMediaService(database.DB)
-	mediaHandler := handler.NewMediaHandler(mediaService, exploreService)
+	collectionService := service.NewCollectionService(database.DB)
+	mediaHandler := handler.NewMediaHandler(mediaService, exploreService, collectionService)
 	streamHandler := handler.NewStreamHandler(mediaService)
 	scannerService := service.NewScannerService(database.DB)
 	scanHandler := handler.NewScanHandler(scannerService)
@@ -49,6 +50,7 @@ func main() {
 	exploreHandler := handler.NewExploreHandler(exploreService, mikanService)
 	settingsService := service.NewSettingsService(database.DB)
 	settingsHandler := handler.NewSettingsHandler(settingsService)
+	collectionHandler := handler.NewCollectionHandler(collectionService, mediaService, exploreService)
 
 	// 设置 Gin 模式
 	gin.SetMode(cfg.Server.Mode)
@@ -136,6 +138,24 @@ func main() {
 		// 系统设置路由（仅管理员可访问）
 		protected.GET("/admin/settings", middleware.RoleAuth("admin"), settingsHandler.GetAll)
 		protected.PUT("/admin/settings", middleware.RoleAuth("admin"), settingsHandler.Update)
+
+		// 合集管理路由
+		protected.GET("/collections/unified", collectionHandler.ListUnified)
+		protected.GET("/collections/search-media", collectionHandler.SearchMedia)
+		protected.GET("/collections", collectionHandler.List)
+		protected.POST("/collections", middleware.RoleAuth("admin"), collectionHandler.Create)
+		// admin 操作（在 :id 路由之前注册）
+		protected.POST("/collections/:id/disband", middleware.RoleAuth("admin"), collectionHandler.Disband)
+		protected.POST("/collections/:id/upload-image", middleware.RoleAuth("admin"), collectionHandler.UploadImage)
+		protected.POST("/collections/:id/refresh-tmdb", middleware.RoleAuth("admin"), collectionHandler.RefreshTMDB)
+		// 参数化 :id / :itemId 路由
+		protected.GET("/collections/:id", collectionHandler.GetDetail)
+		protected.PUT("/collections/:id", middleware.RoleAuth("admin"), collectionHandler.Update)
+		protected.DELETE("/collections/:id", middleware.RoleAuth("admin"), collectionHandler.Delete)
+		protected.POST("/collections/:id/items", middleware.RoleAuth("admin"), collectionHandler.AddItem)
+		// reorder 必须在 :itemId 之前注册，否则 "reorder" 会被 :itemId 捕获
+		protected.PUT("/collections/:id/items/reorder", middleware.RoleAuth("admin"), collectionHandler.ReorderItems)
+		protected.DELETE("/collections/:id/items/:itemId", middleware.RoleAuth("admin"), collectionHandler.RemoveItem)
 	}
 
 	// 健康检查

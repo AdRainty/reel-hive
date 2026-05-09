@@ -164,6 +164,66 @@ func (s *MediaService) Search(q string) ([]*model.Media, error) {
 	return items, nil
 }
 
+// ListExcludingIDs 分页获取媒体列表，排除指定的媒体 ID（用于屏蔽已归入合集的媒体）
+func (s *MediaService) ListExcludingIDs(q ListQuery, excludeIDs []uint) (*model.MediaListResponse, error) {
+	if q.Page <= 0 {
+		q.Page = 1
+	}
+	if q.PageSize <= 0 {
+		q.PageSize = 20
+	}
+	if q.PageSize > 100 {
+		q.PageSize = 100
+	}
+
+	query := s.db.Model(&model.Media{})
+
+	// 排除已归入合集的媒体
+	if len(excludeIDs) > 0 {
+		query = query.Where("media.id NOT IN ?", excludeIDs)
+	}
+
+	if q.Unclassified {
+		query = query.Where("type = ?", "unknown")
+	} else if q.Type != "" {
+		query = query.Where("type = ?", q.Type)
+	}
+
+	if q.Genre != "" {
+		query = query.Where("genres LIKE ?", "%"+q.Genre+"%")
+	}
+	if q.Year > 0 {
+		query = query.Where("EXTRACT(YEAR FROM release_date) = ?", q.Year)
+	}
+	if q.WatchStatus != "" {
+		query = query.Where("watch_status = ?", q.WatchStatus)
+	}
+
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
+		return nil, err
+	}
+
+	var items []*model.Media
+	offset := (q.Page - 1) * q.PageSize
+	if err := query.Order("created_at DESC").Offset(offset).Limit(q.PageSize).Find(&items).Error; err != nil {
+		return nil, err
+	}
+
+	totalPages := int(math.Ceil(float64(total) / float64(q.PageSize)))
+	if totalPages == 0 && total > 0 {
+		totalPages = 1
+	}
+
+	return &model.MediaListResponse{
+		Items:      items,
+		Total:      total,
+		Page:       q.Page,
+		PageSize:   q.PageSize,
+		TotalPages: totalPages,
+	}, nil
+}
+
 // SaveMediaImage 保存媒体图片（海报/背景图）并返回公开 URL
 func (s *MediaService) SaveMediaImage(mediaID uint, file io.Reader, originalName string) (string, error) {
 	dir := "data/media"

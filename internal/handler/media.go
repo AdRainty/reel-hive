@@ -12,13 +12,14 @@ import (
 
 // MediaHandler 媒体相关 Handler
 type MediaHandler struct {
-	mediaService   *service.MediaService
-	exploreService *service.ExploreService
+	mediaService      *service.MediaService
+	exploreService    *service.ExploreService
+	collectionService *service.CollectionService
 }
 
 // NewMediaHandler 创建媒体 Handler
-func NewMediaHandler(mediaService *service.MediaService, exploreService *service.ExploreService) *MediaHandler {
-	return &MediaHandler{mediaService: mediaService, exploreService: exploreService}
+func NewMediaHandler(mediaService *service.MediaService, exploreService *service.ExploreService, collectionService *service.CollectionService) *MediaHandler {
+	return &MediaHandler{mediaService: mediaService, exploreService: exploreService, collectionService: collectionService}
 }
 
 // List 获取媒体列表（分页、过滤）
@@ -52,7 +53,13 @@ func (h *MediaHandler) GetDetail(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, media)
+	// 查询该媒体所属的合集
+	collections, _ := h.collectionService.GetCollectionsForMedia(uint(id))
+
+	c.JSON(http.StatusOK, gin.H{
+		"media":       media,
+		"collections": collections,
+	})
 }
 
 // Update 更新媒体信息（用于 TMDB 数据修正等维护操作）

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { useAuth } from '../../context/AuthContext'
 
 // 媒体类型
 interface Media {
@@ -15,6 +16,16 @@ interface Media {
   watch_status: string
 }
 
+// 合集卡片
+interface CollectionCard {
+  id: number
+  title: string
+  type: string
+  poster_path: string
+  overview: string
+  is_collection: boolean
+}
+
 // 列表响应
 interface MediaListResponse {
   items: Media[]
@@ -22,6 +33,12 @@ interface MediaListResponse {
   page: number
   page_size: number
   total_pages: number
+}
+
+// 统一响应（合集 + 独立媒体）
+interface UnifiedResponse {
+  collections: CollectionCard[]
+  media: MediaListResponse
 }
 
 // 类型图标映射
@@ -65,9 +82,22 @@ const yearOptions = Array.from({ length: 30 }, (_, i) => ({
   value: String(currentYear - i),
 }))
 
+// 媒体类型 -> 合集类型映射
+function mapToColType(mediaType: string): string {
+  switch (mediaType) {
+    case 'movie': return 'movie_collection'
+    case 'show': return 'series'
+    case 'music': return 'music_collection'
+    case 'photo': return 'photo_collection'
+    default: return ''
+  }
+}
+
 export default function MediaListPage() {
   const location = useLocation()
+  const { isAdmin } = useAuth()
   const [mediaList, setMediaList] = useState<Media[]>([])
+  const [collections, setCollections] = useState<CollectionCard[]>([])
   const [loading, setLoading] = useState(true)
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
@@ -79,6 +109,13 @@ export default function MediaListPage() {
   const [year, setYear] = useState('')
   const [watchStatus, setWatchStatus] = useState('')
   const hasFilters = genre !== '' || year !== '' || watchStatus !== ''
+
+  // 创建合集
+  const [showCreateDialog, setShowCreateDialog] = useState(false)
+  const [createTitle, setCreateTitle] = useState('')
+  const [createOverview, setCreateOverview] = useState('')
+  const [creating, setCreating] = useState(false)
+  const [success, setSuccess] = useState('')
 
   // 根据当前路由路径自动确定类型
   const pathToType: Record<string, string> = {
@@ -97,41 +134,49 @@ export default function MediaListPage() {
     const type = pathToType[location.pathname] || ''
     setFilterType(type)
     setPage(1)
+    setCollections([])
   }, [location.pathname])
 
-  // 获取媒体列表
-  const fetchMedia = async (p: number, type: string) => {
+  // 获取数据（合集 + 独立媒体）
+  const fetchUnified = async (p: number, type: string) => {
     setLoading(true)
     setError('')
+    setSuccess('')
     try {
       const token = localStorage.getItem('token')
-      const params = new URLSearchParams({
-        page: String(p),
-        page_size: '20',
-      })
+      const params = new URLSearchParams({ page: String(p), page_size: '20' })
+
       if (type === 'unknown') {
+        // 未分类页面使用独立媒体 API
         params.set('unclassified', 'true')
+        const res = await fetch(`/api/v1/media?${params}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        if (!res.ok) { setError('获取媒体列表失败'); return }
+        const data: MediaListResponse = await res.json()
+        setCollections([])
+        setMediaList(data.items)
+        setTotalPages(data.total_pages)
+        setTotalResults(data.total)
+        setPage(data.page)
       } else if (type) {
+        // 类型页面使用统一 API
         params.set('type', type)
+        if (genre) params.set('genre', genre)
+        if (year) params.set('year', year)
+        if (watchStatus) params.set('watch_status', watchStatus)
+
+        const res = await fetch(`/api/v1/collections/unified?${params}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        if (!res.ok) { setError('获取数据失败'); return }
+        const data: UnifiedResponse = await res.json()
+        setCollections(data.collections || [])
+        setMediaList(data.media?.items || [])
+        setTotalPages(data.media?.total_pages || 1)
+        setTotalResults((data.collections?.length || 0) + (data.media?.total || 0))
+        setPage(data.media?.page || 1)
       }
-      if (genre) params.set('genre', genre)
-      if (year) params.set('year', year)
-      if (watchStatus) params.set('watch_status', watchStatus)
-
-      const res = await fetch(`/api/v1/media?${params}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-
-      if (!res.ok) {
-        setError('获取媒体列表失败')
-        return
-      }
-
-      const data: MediaListResponse = await res.json()
-      setMediaList(data.items)
-      setTotalPages(data.total_pages)
-      setTotalResults(data.total)
-      setPage(data.page)
     } catch {
       setError('网络错误')
     } finally {
@@ -140,12 +185,12 @@ export default function MediaListPage() {
   }
 
   useEffect(() => {
-    fetchMedia(1, filterType)
+    fetchUnified(1, filterType)
   }, [filterType])
 
   // 筛选条件变化时重新查询
   useEffect(() => {
-    fetchMedia(1, filterType)
+    fetchUnified(1, filterType)
   }, [genre, year, watchStatus])
 
   const clearFilters = () => {
@@ -153,6 +198,37 @@ export default function MediaListPage() {
     setYear('')
     setWatchStatus('')
   }
+
+  const handleCreateCollection = async () => {
+    if (!createTitle.trim()) { setError('请输入合集名称'); return }
+    setCreating(true)
+    setError('')
+    try {
+      const token = localStorage.getItem('token')
+      const colType = mapToColType(filterType)
+      const res = await fetch('/api/v1/collections', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ title: createTitle.trim(), type: colType, overview: createOverview.trim() }),
+      })
+      if (!res.ok) {
+        const data = await res.json()
+        setError(data.error || '创建失败')
+        return
+      }
+      setShowCreateDialog(false)
+      setCreateTitle('')
+      setCreateOverview('')
+      setSuccess('合集创建成功')
+      fetchUnified(page, filterType)
+    } catch {
+      setError('网络错误')
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  const isActiveFilterPage = !isUnclassified && !hasFilters
 
   return (
     <div>
@@ -172,6 +248,19 @@ export default function MediaListPage() {
               : '已扫描入库的本地媒体文件'}
           </p>
         </div>
+        {/* 创建合集按钮（仅管理员在类型页面上可见） */}
+        {isAdmin && isActiveFilterPage && (
+          <button
+            onClick={() => {
+              setCreateTitle('')
+              setCreateOverview('')
+              setShowCreateDialog(true)
+            }}
+            className="px-4 py-2 rounded-xl bg-primary-500 text-white text-sm font-medium hover:bg-primary-600 transition-colors flex-shrink-0"
+          >
+            创建合集
+          </button>
+        )}
       </div>
 
       {/* 筛选栏 */}
@@ -224,6 +313,11 @@ export default function MediaListPage() {
           {error}
         </div>
       )}
+      {success && (
+        <div className="mb-6 px-4 py-3 rounded-xl bg-green-500/10 text-green-500 text-sm">
+          {success}
+        </div>
+      )}
 
       {/* 加载中 */}
       {loading ? (
@@ -235,7 +329,7 @@ export default function MediaListPage() {
             </div>
           ))}
         </div>
-      ) : mediaList.length === 0 ? (
+      ) : collections.length === 0 && mediaList.length === 0 ? (
         /* 空状态 */
         <div className="flex flex-col items-center justify-center py-20 text-text-secondary">
           <svg className="w-16 h-16 mb-4 opacity-50" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1}>
@@ -250,8 +344,40 @@ export default function MediaListPage() {
         </div>
       ) : (
         <>
-          {/* 媒体网格 */}
+          {/* 合集 + 媒体网格 */}
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+            {/* 合集卡片 */}
+            {collections.map((col) => (
+              <Link
+                key={`col-${col.id}`}
+                to={`/collections/${col.id}`}
+                className="group cursor-pointer"
+              >
+                <div className="relative aspect-[2/3] rounded-xl overflow-hidden bg-bg-hover">
+                  {col.poster_path ? (
+                    <img
+                      src={col.poster_path}
+                      alt={col.title}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-4xl">
+                      {typeIcons[filterType] || '📁'}
+                    </div>
+                  )}
+                  {/* 合集标签 */}
+                  <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-purple-500/80 text-white text-xs font-medium">
+                    合集
+                  </span>
+                </div>
+                <h3 className="mt-2 text-sm font-medium text-text-primary truncate group-hover:text-primary-500 transition-colors">
+                  {col.title}
+                </h3>
+                <span className="text-xs text-text-secondary">合集</span>
+              </Link>
+            ))}
+
+            {/* 独立媒体卡片 */}
             {mediaList.map((item) => {
               const badge = watchStatusBadge[item.watch_status]
               return (
@@ -314,7 +440,7 @@ export default function MediaListPage() {
           {totalPages > 1 && (
             <div className="flex items-center justify-center gap-2 mt-8">
               <button
-                onClick={() => fetchMedia(page - 1, filterType)}
+                onClick={() => fetchUnified(page - 1, filterType)}
                 disabled={page <= 1}
                 className="px-4 py-2 rounded-lg text-sm font-medium bg-bg-surface border border-border-color text-text-secondary disabled:opacity-50 disabled:cursor-not-allowed hover:text-text-primary transition-colors"
               >
@@ -324,7 +450,7 @@ export default function MediaListPage() {
                 {page} / {totalPages}
               </span>
               <button
-                onClick={() => fetchMedia(page + 1, filterType)}
+                onClick={() => fetchUnified(page + 1, filterType)}
                 disabled={page >= totalPages}
                 className="px-4 py-2 rounded-lg text-sm font-medium bg-bg-surface border border-border-color text-text-secondary disabled:opacity-50 disabled:cursor-not-allowed hover:text-text-primary transition-colors"
               >
@@ -333,6 +459,66 @@ export default function MediaListPage() {
             </div>
           )}
         </>
+      )}
+
+      {/* 创建合集对话框 */}
+      {showCreateDialog && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setShowCreateDialog(false)}>
+          <div
+            className="bg-bg-surface rounded-2xl border border-border-color p-6 w-full max-w-md mx-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="text-lg font-semibold text-text-primary mb-4">创建{typeLabels[filterType] || ''}合集</h2>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm text-text-secondary mb-1">名称</label>
+                <input
+                  type="text"
+                  value={createTitle}
+                  onChange={(e) => setCreateTitle(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-border-color bg-bg-base text-text-primary focus:outline-none focus:ring-2 focus:ring-primary-500/50"
+                  placeholder="输入合集名称"
+                  autoFocus
+                  onKeyDown={(e) => e.key === 'Enter' && handleCreateCollection()}
+                />
+              </div>
+              <div>
+                <label className="block text-sm text-text-secondary mb-1">类型</label>
+                <input
+                  type="text"
+                  value={mapToColType(filterType)}
+                  disabled
+                  className="w-full px-4 py-2.5 rounded-xl border border-border-color bg-bg-hover text-text-secondary cursor-not-allowed"
+                />
+              </div>
+              <div>
+                <label className="block text-sm text-text-secondary mb-1">描述（可选）</label>
+                <textarea
+                  value={createOverview}
+                  onChange={(e) => setCreateOverview(e.target.value)}
+                  rows={3}
+                  className="w-full px-4 py-2.5 rounded-xl border border-border-color bg-bg-base text-text-primary focus:outline-none focus:ring-2 focus:ring-primary-500/50 resize-none"
+                  placeholder="输入合集描述"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-3 mt-6">
+              <button
+                onClick={() => setShowCreateDialog(false)}
+                className="px-4 py-2 rounded-xl border border-border-color text-text-secondary hover:text-text-primary transition-colors"
+              >
+                取消
+              </button>
+              <button
+                onClick={handleCreateCollection}
+                disabled={creating}
+                className="px-4 py-2 rounded-xl bg-primary-500 text-white font-medium hover:bg-primary-600 disabled:opacity-50 transition-colors"
+              >
+                {creating ? '创建中...' : '创建'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )

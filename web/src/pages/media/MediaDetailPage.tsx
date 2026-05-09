@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useState, useEffect, useCallback } from 'react'
+import { useParams, useNavigate, Link } from 'react-router-dom'
 import CorrectInfoDialog from '../../components/CorrectInfoDialog'
 import { useAuth } from '../../context/AuthContext'
 
@@ -21,6 +21,13 @@ interface Media {
   cast: string
   watch_status: string
   status: string
+}
+
+interface CollectionInfo {
+  id: number
+  title: string
+  type: string
+  item_id: number
 }
 
 const typeLabels: Record<string, string> = {
@@ -56,36 +63,46 @@ export default function MediaDetailPage() {
   const navigate = useNavigate()
   const { isAdmin } = useAuth()
   const [media, setMedia] = useState<Media | null>(null)
+  const [collections, setCollections] = useState<CollectionInfo[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [deleting, setDeleting] = useState(false)
   const [showCorrectDialog, setShowCorrectDialog] = useState(false)
 
-  useEffect(() => {
-    const fetchDetail = async () => {
-      setLoading(true)
-      setError('')
-      try {
-        const token = localStorage.getItem('token')
-        const res = await fetch(`/api/v1/media/${id}`, {
-          headers: { Authorization: `Bearer ${token}` },
-        })
+  // 合集管理对话框
+  const [showCollectionDialog, setShowCollectionDialog] = useState(false)
+  const [availableCollections, setAvailableCollections] = useState<CollectionInfo[]>([])
+  const [loadingCollections, setLoadingCollections] = useState(false)
+  const [collectionError, setCollectionError] = useState('')
 
-        if (!res.ok) {
-          setError('媒体不存在')
-          return
-        }
+  const fetchDetail = useCallback(async () => {
+    if (!id) return
+    setLoading(true)
+    setError('')
+    try {
+      const token = localStorage.getItem('token')
+      const res = await fetch(`/api/v1/media/${id}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
 
-        const data: Media = await res.json()
-        setMedia(data)
-      } catch {
-        setError('网络错误')
-      } finally {
-        setLoading(false)
+      if (!res.ok) {
+        setError('媒体不存在')
+        return
       }
+
+      const data = await res.json()
+      setMedia(data.media)
+      setCollections(data.collections || [])
+    } catch {
+      setError('网络错误')
+    } finally {
+      setLoading(false)
     }
-    fetchDetail()
   }, [id])
+
+  useEffect(() => {
+    fetchDetail()
+  }, [fetchDetail])
 
   const handleDelete = async () => {
     if (!confirm(`确定要删除「${media?.title}」吗？此操作不可撤销。`)) return
@@ -125,6 +142,91 @@ export default function MediaDetailPage() {
       }
     } catch {
       // 静默失败
+    }
+  }
+
+  // 获取媒体类型对应的合集类型
+  const mapMediaTypeToColType = (mediaType: string): string => {
+    switch (mediaType) {
+      case 'movie': return 'movie_collection'
+      case 'show': return 'series'
+      case 'music': return 'music_collection'
+      case 'photo': return 'photo_collection'
+      default: return ''
+    }
+  }
+
+  // 打开合集管理对话框并加载可用合集
+  const openCollectionDialog = async () => {
+    if (!media) return
+    setShowCollectionDialog(true)
+    setCollectionError('')
+    setLoadingCollections(true)
+    try {
+      const colType = mapMediaTypeToColType(media.type)
+      const token = localStorage.getItem('token')
+      const res = await fetch(`/api/v1/collections?type=${colType}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (res.ok) {
+        const data = await res.json()
+        const allOfType: CollectionInfo[] = data.items || []
+        // 过滤掉已经加入的合集
+        const joinedIds = new Set(collections.map((c) => c.id))
+        setAvailableCollections(allOfType.filter((c) => !joinedIds.has(c.id)))
+      }
+    } catch {
+      setCollectionError('加载合集列表失败')
+    } finally {
+      setLoadingCollections(false)
+    }
+  }
+
+  // 加入合集
+  const handleAddToCollection = async (collectionId: number) => {
+    if (!media || !id) return
+    try {
+      const token = localStorage.getItem('token')
+      const res = await fetch(`/api/v1/collections/${collectionId}/items`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ media_id: media.id }),
+      })
+      if (res.ok) {
+        fetchDetail()
+        // 从可用列表中移除
+        setAvailableCollections((prev) => prev.filter((c) => c.id !== collectionId))
+        setCollectionError('')
+      } else {
+        const data = await res.json()
+        setCollectionError(data.error || '添加失败')
+      }
+    } catch {
+      setCollectionError('网络错误')
+    }
+  }
+
+  // 移出合集
+  const handleRemoveFromCollection = async (collectionId: number, itemId: number) => {
+    if (!id) return
+    try {
+      const token = localStorage.getItem('token')
+      const res = await fetch(`/api/v1/collections/${collectionId}/items/${itemId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (res.ok) {
+        fetchDetail()
+        setCollectionError('')
+      } else {
+        const data = await res.json()
+        setCollectionError(data.error || '移除失败')
+      }
+    } catch {
+      setCollectionError('网络错误')
     }
   }
 
@@ -309,6 +411,36 @@ export default function MediaDetailPage() {
             </div>
           )}
 
+          {/* 所属合集 */}
+          <div className="mb-6">
+            <div className="flex items-center gap-3 mb-2">
+              <h2 className="text-lg font-semibold text-text-primary">所属合集</h2>
+              {isAdmin && (
+                <button
+                  onClick={openCollectionDialog}
+                  className="px-3 py-1 rounded-lg border border-primary-500/30 text-primary-500 text-xs hover:bg-primary-500/10 transition-colors"
+                >
+                  {collections.length > 0 ? '管理合集' : '加入合集'}
+                </button>
+              )}
+            </div>
+            {collections.length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {collections.map((col) => (
+                  <Link
+                    key={col.id}
+                    to={`/collections/${col.id}`}
+                    className="px-3 py-1.5 rounded-lg bg-purple-500/10 text-purple-400 text-sm hover:bg-purple-500/20 transition-colors"
+                  >
+                    {col.title}
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <p className="text-text-secondary text-sm">暂未加入任何合集</p>
+            )}
+          </div>
+
           {/* 文件路径 */}
           {media.file_path && (
             <div className="mb-6">
@@ -345,6 +477,72 @@ export default function MediaDetailPage() {
             setShowCorrectDialog(false)
           }}
         />
+      )}
+
+      {/* 合集管理对话框 */}
+      {showCollectionDialog && media && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setShowCollectionDialog(false)}>
+          <div className="bg-bg-surface rounded-2xl border border-border-color p-6 w-full max-w-md mx-4 max-h-[80vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <h2 className="text-lg font-semibold text-text-primary mb-4">管理合集 - {media.title}</h2>
+
+            {collectionError && (
+              <div className="mb-4 px-3 py-2 rounded-lg bg-red-500/10 text-red-500 text-sm">{collectionError}</div>
+            )}
+
+            {/* 当前所属合集 */}
+            {collections.length > 0 && (
+              <div className="mb-4">
+                <h3 className="text-sm font-semibold text-text-primary mb-2">当前所属合集</h3>
+                <div className="space-y-2">
+                  {collections.map((col) => (
+                    <div key={col.id} className="flex items-center justify-between px-3 py-2 rounded-lg bg-bg-hover">
+                      <span className="text-sm text-text-primary">{col.title}</span>
+                      <button
+                        onClick={() => handleRemoveFromCollection(col.id, col.item_id)}
+                        className="text-xs text-red-500 hover:text-red-600 transition-colors"
+                      >
+                        移出
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* 可用合集 */}
+            <div>
+              <h3 className="text-sm font-semibold text-text-primary mb-2">可加入的合集</h3>
+              {loadingCollections ? (
+                <div className="py-4 text-center text-text-secondary text-sm">加载中...</div>
+              ) : availableCollections.length > 0 ? (
+                <div className="space-y-2">
+                  {availableCollections.map((col) => (
+                    <div key={col.id} className="flex items-center justify-between px-3 py-2 rounded-lg bg-bg-hover">
+                      <span className="text-sm text-text-primary">{col.title}</span>
+                      <button
+                        onClick={() => handleAddToCollection(col.id)}
+                        className="text-xs text-primary-500 hover:text-primary-600 transition-colors"
+                      >
+                        加入
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-text-secondary text-sm">没有可加入的合集</p>
+              )}
+            </div>
+
+            <div className="flex justify-end mt-6">
+              <button
+                onClick={() => setShowCollectionDialog(false)}
+                className="px-4 py-2 rounded-xl border border-border-color text-text-secondary hover:text-text-primary transition-colors"
+              >
+                关闭
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )

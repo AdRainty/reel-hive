@@ -15,6 +15,8 @@ import TmdbShowDetailPage from '../pages/explore/TmdbShowDetailPage'
 import TmdbMoviesPage from '../pages/explore/TmdbMoviesPage'
 import TmdbMovieDetailPage from '../pages/explore/TmdbMovieDetailPage'
 import MikanPage from '../pages/explore/MikanPage'
+import AdminCollectionsPage from '../pages/admin/AdminCollectionsPage'
+import CollectionDetailPage from '../pages/media/CollectionDetailPage'
 
 // 路由配置
 const router = createBrowserRouter([
@@ -91,6 +93,14 @@ const router = createBrowserRouter([
       {
         path: 'admin/settings',
         element: <AdminSettingsPage />,
+      },
+      {
+        path: 'admin/collections',
+        element: <AdminCollectionsPage />,
+      },
+      {
+        path: 'collections/:id',
+        element: <CollectionDetailPage />,
       },
     ],
   },
