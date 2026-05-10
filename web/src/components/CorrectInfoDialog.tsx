@@ -19,6 +19,8 @@ interface MediaFormData {
   release_date: string
   poster_path: string
   backdrop_path: string
+  genres: string
+  cast: string
 }
 
 interface Props {
@@ -127,6 +129,8 @@ export default function CorrectInfoDialog({ media, mediaId, onClose, onSaved }: 
           overview: form.overview,
           rating: form.rating,
           release_date: form.release_date || null,
+          genres: form.genres,
+          cast: form.cast,
           status: 'matched',
         }),
       })
@@ -317,6 +321,30 @@ export default function CorrectInfoDialog({ media, mediaId, onClose, onSaved }: 
                   onChange={(e) => setForm({ ...form, overview: e.target.value })}
                   rows={3}
                   className="w-full px-3 py-2.5 rounded-xl border border-border-color bg-bg-base text-text-primary text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/50 resize-none"
+                />
+              </div>
+
+              {/* 分类 */}
+              <div>
+                <label className="block text-sm font-medium text-text-primary mb-1.5">分类</label>
+                <input
+                  type="text"
+                  value={form.genres}
+                  onChange={(e) => setForm({ ...form, genres: e.target.value })}
+                  placeholder="多个分类用逗号分隔，如：动作,科幻,冒险"
+                  className="w-full px-3 py-2.5 rounded-xl border border-border-color bg-bg-base text-text-primary text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/50"
+                />
+              </div>
+
+              {/* 演员 */}
+              <div>
+                <label className="block text-sm font-medium text-text-primary mb-1.5">主要演员</label>
+                <input
+                  type="text"
+                  value={form.cast}
+                  onChange={(e) => setForm({ ...form, cast: e.target.value })}
+                  placeholder="多个演员用逗号分隔"
+                  className="w-full px-3 py-2.5 rounded-xl border border-border-color bg-bg-base text-text-primary text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/50"
                 />
               </div>
 

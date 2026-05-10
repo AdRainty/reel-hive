@@ -469,6 +469,8 @@ export default function MediaDetailPage() {
             release_date: media.release_date || '',
             poster_path: media.poster_path || '',
             backdrop_path: media.backdrop_path || '',
+            genres: media.genres || '',
+            cast: media.cast || '',
           }}
           mediaId={media.id}
           onClose={() => setShowCorrectDialog(false)}

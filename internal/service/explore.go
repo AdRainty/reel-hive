@@ -3,6 +3,7 @@ package service
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"net/url"
 	"strings"
@@ -1120,6 +1121,7 @@ func (s *ExploreService) GetTmdbEnrichment(tmdbID int, mediaType string) *tmdbEn
 	case "movie":
 		detail, err := s.GetTmdbMovieDetail(tmdbID)
 		if err != nil {
+			log.Printf("[GetTmdbEnrichment] movie detail fetch failed for tmdb_id=%d: %v", tmdbID, err)
 			return result
 		}
 		result.Genres = strings.Join(detail.Genres, ",")
@@ -1128,6 +1130,7 @@ func (s *ExploreService) GetTmdbEnrichment(tmdbID int, mediaType string) *tmdbEn
 	case "show":
 		detail, err := s.GetTmdbShowDetail(tmdbID)
 		if err != nil {
+			log.Printf("[GetTmdbEnrichment] show detail fetch failed for tmdb_id=%d: %v", tmdbID, err)
 			return result
 		}
 		result.Genres = strings.Join(detail.Genres, ",")

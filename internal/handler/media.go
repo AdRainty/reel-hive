@@ -106,6 +106,36 @@ func (h *MediaHandler) Update(c *gin.Context) {
 		return
 	}
 
+	// 如果设置了 tmdb_id，自动从 TMDB 获取分类/演员/时长等扩展信息
+	if tmdbID, ok := updates["tmdb_id"]; ok && h.exploreService != nil {
+		var tid int
+		switch v := tmdbID.(type) {
+		case float64:
+			tid = int(v)
+		case int:
+			tid = v
+		}
+		if tid > 0 {
+			media, _ := h.mediaService.GetByID(uint(id))
+			if media != nil && (media.Type == "movie" || media.Type == "show") {
+				enrich := h.exploreService.GetTmdbEnrichment(tid, media.Type)
+				enrichUpdates := map[string]interface{}{}
+				if enrich.Genres != "" {
+					enrichUpdates["genres"] = enrich.Genres
+				}
+				if enrich.Cast != "" {
+					enrichUpdates["cast"] = enrich.Cast
+				}
+				if enrich.Runtime > 0 {
+					enrichUpdates["duration"] = enrich.Runtime
+				}
+				if len(enrichUpdates) > 0 {
+					_ = h.mediaService.UpdateFields(uint(id), enrichUpdates)
+				}
+			}
+		}
+	}
+
 	updated, _ := h.mediaService.GetByID(uint(id))
 	c.JSON(http.StatusOK, updated)
 }
