@@ -40,7 +40,8 @@ func (h *SettingsHandler) Update(c *gin.Context) {
 		return
 	}
 
-	// 只允许写入已知的 key
+	// 只允许写入已知的 key，未知 key 静默跳过
+	// 这样前端可以直接将从 GetAll 获取的全部数据回传，无需过滤
 	allowed := map[string]bool{
 		"tmdb_api_key":    true,
 		"mikan_rss_token": true,
@@ -50,14 +51,14 @@ func (h *SettingsHandler) Update(c *gin.Context) {
 		"jackett_api_key": true,
 	}
 
-	for key := range req {
-		if !allowed[key] {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "不允许的设置项: " + key})
-			return
+	filtered := make(map[string]string, len(req))
+	for key, value := range req {
+		if allowed[key] {
+			filtered[key] = value
 		}
 	}
 
-	if err := h.settingsService.BatchSet(req); err != nil {
+	if err := h.settingsService.BatchSet(filtered); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "保存设置失败"})
 		return
 	}
