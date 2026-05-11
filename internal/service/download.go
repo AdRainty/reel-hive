@@ -115,9 +115,11 @@ func (s *DownloadService) SendURL(magnetOrURL string) error {
 		return fmt.Errorf("下载器地址未配置，请在系统设置中填写下载器访问地址")
 	}
 
-	// 将蜜柑计划的剧集页面链接（如 .../Home/Episode/<hash>）转为标准磁力链接
-	// 否则 qBittorrent / Aria2 无法识别
 	magnetOrURL = normalizeMagnetURL(magnetOrURL)
+
+	// HTTP 链接可能 302 重定向到磁力链接（如 Jackett 的 /dl/magnetz/ 接口）
+	// 先跟随重定向获取真实的磁力链接，否则下载器无法识别
+	magnetOrURL = s.resolveHTTPRedirect(magnetOrURL)
 
 	switch strings.ToLower(dlType) {
 	case "qbittorrent":
@@ -271,6 +273,40 @@ func (s *DownloadService) sendToAria2(baseURL, magnetOrURL string) error {
 	}
 
 	return nil
+}
+
+// resolveHTTPRedirect 跟随 HTTP 重定向获取最终链接
+// Jackett 的 /dl/magnetz/ 接口会 302 跳转到磁力链接，下载器无法直接处理原 URL
+func (s *DownloadService) resolveHTTPRedirect(rawURL string) string {
+	if !strings.HasPrefix(rawURL, "http://") && !strings.HasPrefix(rawURL, "https://") {
+		return rawURL
+	}
+
+	client := &http.Client{
+		Timeout: 10 * time.Second,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
+
+	resp, err := client.Head(rawURL)
+	if err != nil {
+		// HEAD 失败时尝试 GET
+		resp, err = client.Get(rawURL)
+		if err != nil {
+			return rawURL
+		}
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode == 302 || resp.StatusCode == 301 || resp.StatusCode == 307 || resp.StatusCode == 308 {
+		loc := resp.Header.Get("Location")
+		if strings.HasPrefix(loc, "magnet:") {
+			return loc
+		}
+	}
+
+	return rawURL
 }
 
 // normalizeMagnetURL 将蜜柑计划剧集页面链接转为标准磁力链接
