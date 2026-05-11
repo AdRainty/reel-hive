@@ -102,6 +102,7 @@ func (s *JackettService) Search(query string) (*JackettSearchResponse, error) {
 	params := url.Values{}
 	params.Set("t", "search")
 	params.Set("q", query)
+	params.Set("apikey", apiKey)
 
 	apiURL := fmt.Sprintf("%s/api/v2.0/indexers/all/results/torznab/api?%s", baseURL, params.Encode())
 
