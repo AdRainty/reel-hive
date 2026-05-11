@@ -51,6 +51,41 @@ const settingFields: SettingField[] = [
     type: 'password',
     placeholder: '输入 Jackett API Key',
   },
+  {
+    key: 'download_type',
+    label: '下载器类型',
+    description: '选择下载客户端类型：qbittorrent 或 aria2。留空则禁用下载器功能。',
+    type: 'text',
+    placeholder: 'qbittorrent 或 aria2',
+  },
+  {
+    key: 'download_url',
+    label: '下载器地址',
+    description: '下载客户端的访问地址。qBittorrent 默认 http://127.0.0.1:8080，Aria2 默认 http://127.0.0.1:6800。',
+    type: 'url',
+    placeholder: 'http://127.0.0.1:8080',
+  },
+  {
+    key: 'download_username',
+    label: 'qBittorrent 用户名',
+    description: 'qBittorrent Web UI 的登录用户名（使用 qBittorrent 时填写）。',
+    type: 'text',
+    placeholder: 'admin',
+  },
+  {
+    key: 'download_password',
+    label: 'qBittorrent 密码',
+    description: 'qBittorrent Web UI 的登录密码（使用 qBittorrent 时填写）。',
+    type: 'password',
+    placeholder: '输入 qBittorrent 密码',
+  },
+  {
+    key: 'download_token',
+    label: 'Aria2 RPC Token',
+    description: 'Aria2 的 RPC Secret Token，在 aria2.conf 中配置的 rpc-secret 值（使用 Aria2 时填写）。',
+    type: 'password',
+    placeholder: '输入 Aria2 RPC Token',
+  },
 ]
 
 export default function AdminSettingsPage() {

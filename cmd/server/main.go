@@ -36,6 +36,7 @@ func main() {
 	exploreService := service.NewExploreService(cfg, database.DB)
 	mikanService := service.NewMikanService(cfg, database.DB)
 	jackettService := service.NewJackettService(cfg, database.DB)
+	downloadService := service.NewDownloadService(cfg, database.DB)
 	authService := service.NewAuthService(database.DB, cfg)
 	authHandler := handler.NewAuthHandler(authService)
 	mediaService := service.NewMediaService(database.DB)
@@ -52,6 +53,7 @@ func main() {
 	settingsService := service.NewSettingsService(database.DB)
 	settingsHandler := handler.NewSettingsHandler(settingsService)
 	collectionHandler := handler.NewCollectionHandler(collectionService, mediaService, exploreService)
+	downloadHandler := handler.NewDownloadHandler(downloadService)
 
 	// 设置 Gin 模式
 	gin.SetMode(cfg.Server.Mode)
@@ -98,6 +100,8 @@ func main() {
 		protected.GET("/explore/tmdb-search-movie", exploreHandler.TmdbSearchMovie)
 		// Jackett 全网磁力搜索
 		protected.GET("/explore/jackett-search", exploreHandler.JackettSearch)
+		// 下载器集成
+		protected.POST("/download/send", downloadHandler.SendDownload)
 
 		// 用户资料管理（当前登录用户）
 		protected.GET("/user/profile", userHandler.GetProfile)

@@ -1,0 +1,270 @@
+package service
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/cookiejar"
+	"net/url"
+	"strings"
+	"time"
+
+	"gorm.io/gorm"
+
+	"github.com/reelhive/reelhive/internal/config"
+)
+
+// DownloadService 下载器服务（qBittorrent / Aria2）
+type DownloadService struct {
+	dlType     string // config.toml 兜底值
+	dlURL      string // config.toml 兜底值
+	dlUsername string // config.toml 兜底值
+	dlPassword string // config.toml 兜底值
+	dlToken    string // config.toml 兜底值
+	db         *gorm.DB
+}
+
+// NewDownloadService 创建下载器服务
+// 优先使用 settings 表中的配置，不存在则回退到 config.toml
+func NewDownloadService(cfg *config.Config, db *gorm.DB) *DownloadService {
+	return &DownloadService{
+		dlType:     cfg.Download.Type,
+		dlURL:      cfg.Download.URL,
+		dlUsername: cfg.Download.Username,
+		dlPassword: cfg.Download.Password,
+		dlToken:    cfg.Download.Token,
+		db:         db,
+	}
+}
+
+// getDownloadType 获取下载器类型（优先 settings 表，回退 config）
+func (s *DownloadService) getDownloadType() string {
+	if s.db != nil {
+		var setting struct {
+			Value string `gorm:"column:value"`
+		}
+		if err := s.db.Table("settings").Where("key = ?", "download_type").Select("value").Scan(&setting).Error; err == nil && setting.Value != "" {
+			return setting.Value
+		}
+	}
+	return s.dlType
+}
+
+// getDownloadURL 获取下载器地址
+func (s *DownloadService) getDownloadURL() string {
+	if s.db != nil {
+		var setting struct {
+			Value string `gorm:"column:value"`
+		}
+		if err := s.db.Table("settings").Where("key = ?", "download_url").Select("value").Scan(&setting).Error; err == nil && setting.Value != "" {
+			return setting.Value
+		}
+	}
+	return s.dlURL
+}
+
+// getDownloadUsername 获取下载器用户名
+func (s *DownloadService) getDownloadUsername() string {
+	if s.db != nil {
+		var setting struct {
+			Value string `gorm:"column:value"`
+		}
+		if err := s.db.Table("settings").Where("key = ?", "download_username").Select("value").Scan(&setting).Error; err == nil && setting.Value != "" {
+			return setting.Value
+		}
+	}
+	return s.dlUsername
+}
+
+// getDownloadPassword 获取下载器密码
+func (s *DownloadService) getDownloadPassword() string {
+	if s.db != nil {
+		var setting struct {
+			Value string `gorm:"column:value"`
+		}
+		if err := s.db.Table("settings").Where("key = ?", "download_password").Select("value").Scan(&setting).Error; err == nil && setting.Value != "" {
+			return setting.Value
+		}
+	}
+	return s.dlPassword
+}
+
+// getDownloadToken 获取下载器 Token（Aria2 RPC Secret）
+func (s *DownloadService) getDownloadToken() string {
+	if s.db != nil {
+		var setting struct {
+			Value string `gorm:"column:value"`
+		}
+		if err := s.db.Table("settings").Where("key = ?", "download_token").Select("value").Scan(&setting).Error; err == nil && setting.Value != "" {
+			return setting.Value
+		}
+	}
+	return s.dlToken
+}
+
+// SendURL 将磁力链接或种子 URL 发送到下载器
+func (s *DownloadService) SendURL(magnetOrURL string) error {
+	dlType := s.getDownloadType()
+	if dlType == "" {
+		return fmt.Errorf("下载器未配置，请在系统设置中选择下载器类型（qbittorrent 或 aria2）")
+	}
+
+	baseURL := strings.TrimRight(s.getDownloadURL(), "/")
+	if baseURL == "" {
+		return fmt.Errorf("下载器地址未配置，请在系统设置中填写下载器访问地址")
+	}
+
+	switch strings.ToLower(dlType) {
+	case "qbittorrent":
+		return s.sendToQbittorrent(baseURL, magnetOrURL)
+	case "aria2":
+		return s.sendToAria2(baseURL, magnetOrURL)
+	default:
+		return fmt.Errorf("不支持的下载器类型: %s，支持的类型为 qbittorrent 或 aria2", dlType)
+	}
+}
+
+// sendToQbittorrent 通过 qBittorrent Web API 添加下载任务
+func (s *DownloadService) sendToQbittorrent(baseURL, magnetOrURL string) error {
+	// 使用 Cookie Jar 自动管理 SID 会话
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		return fmt.Errorf("qBittorrent 初始化会话失败: %w", err)
+	}
+	client := &http.Client{
+		Timeout: 30 * time.Second,
+		Jar:     jar,
+	}
+
+	username := s.getDownloadUsername()
+	password := s.getDownloadPassword()
+
+	// 登录获取 SID
+	loginURL := baseURL + "/api/v2/auth/login"
+	form := url.Values{}
+	form.Set("username", username)
+	form.Set("password", password)
+
+	resp, err := client.PostForm(loginURL, form)
+	if err != nil {
+		if strings.Contains(err.Error(), "timeout") {
+			return fmt.Errorf("连接 qBittorrent 超时，请检查下载器地址和网络")
+		}
+		return fmt.Errorf("无法连接到 qBittorrent: %w", err)
+	}
+
+	// qBittorrent 登录成功返回 "Ok."，失败返回其他内容
+	bodyBytes, _ := io.ReadAll(io.LimitReader(resp.Body, 256))
+	resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("qBittorrent 登录失败（状态 %d），请检查用户名和密码", resp.StatusCode)
+	}
+
+	bodyStr := strings.TrimSpace(string(bodyBytes))
+	if bodyStr != "Ok." {
+		return fmt.Errorf("qBittorrent 登录失败，请检查用户名和密码")
+	}
+
+	// 添加下载任务
+	addURL := baseURL + "/api/v2/torrents/add"
+	form = url.Values{}
+	form.Set("urls", magnetOrURL)
+
+	resp, err = client.PostForm(addURL, form)
+	if err != nil {
+		if strings.Contains(err.Error(), "timeout") {
+			return fmt.Errorf("qBittorrent 添加任务超时")
+		}
+		return fmt.Errorf("qBittorrent 添加任务失败: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+		return fmt.Errorf("qBittorrent 添加任务失败（状态 %d）: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+	}
+
+	return nil
+}
+
+// sendToAria2 通过 Aria2 JSON-RPC 添加下载任务
+func (s *DownloadService) sendToAria2(baseURL, magnetOrURL string) error {
+	client := &http.Client{
+		Timeout: 30 * time.Second,
+	}
+
+	token := s.getDownloadToken()
+
+	// 构建 token 前缀：Aria2 支持 "token:secret" 格式的 params[0]
+	tokenParam := ""
+	if token != "" {
+		tokenParam = "token:" + token
+	}
+
+	// JSON-RPC 请求
+	type aria2Request struct {
+		JSONRPC string   `json:"jsonrpc"`
+		ID      string   `json:"id"`
+		Method  string   `json:"method"`
+		Params  []any    `json:"params"`
+	}
+
+	reqBody := aria2Request{
+		JSONRPC: "2.0",
+		ID:      "1",
+		Method:  "aria2.addUri",
+		Params:  []any{tokenParam, []string{magnetOrURL}},
+	}
+
+	bodyJSON, err := json.Marshal(reqBody)
+	if err != nil {
+		return fmt.Errorf("Aria2 请求构造失败: %w", err)
+	}
+
+	req, err := http.NewRequest("POST", baseURL+"/jsonrpc", strings.NewReader(string(bodyJSON)))
+	if err != nil {
+		return fmt.Errorf("Aria2 创建请求失败: %w", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := client.Do(req)
+	if err != nil {
+		if strings.Contains(err.Error(), "timeout") {
+			return fmt.Errorf("连接 Aria2 超时，请检查下载器地址和网络")
+		}
+		return fmt.Errorf("无法连接到 Aria2: %w", err)
+	}
+	defer resp.Body.Close()
+
+	respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
+
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("Aria2 返回状态 %d: %s", resp.StatusCode, strings.TrimSpace(string(respBody)))
+	}
+
+	// 解析 JSON-RPC 响应
+	var ariaResp struct {
+		JSONRPC string `json:"jsonrpc"`
+		ID      string `json:"id"`
+		Result  string `json:"result"`
+		Error   *struct {
+			Code    int    `json:"code"`
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+
+	if err := json.Unmarshal(respBody, &ariaResp); err != nil {
+		return fmt.Errorf("Aria2 响应解析失败: %w", err)
+	}
+
+	if ariaResp.Error != nil {
+		if ariaResp.Error.Code == 1 && strings.Contains(ariaResp.Error.Message, "Unauthorized") {
+			return fmt.Errorf("Aria2 认证失败，请检查 RPC Token 是否正确")
+		}
+		return fmt.Errorf("Aria2 添加任务失败: %s", ariaResp.Error.Message)
+	}
+
+	return nil
+}

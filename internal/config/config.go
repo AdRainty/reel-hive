@@ -15,6 +15,7 @@ type Config struct {
 	TMDB     TMDBConfig     `toml:"tmdb"`
 	Mikan    MikanConfig    `toml:"mikan"`
 	Jackett  JackettConfig  `toml:"jackett"`
+	Download DownloadConfig `toml:"download"`
 }
 
 // ServerConfig 服务器配置
@@ -59,6 +60,15 @@ type MikanConfig struct {
 type JackettConfig struct {
 	URL    string `toml:"url"`     // Jackett 服务地址，如 http://127.0.0.1:9117
 	APIKey string `toml:"api_key"` // Jackett API Key
+}
+
+// DownloadConfig 下载器配置（qBittorrent / Aria2）
+type DownloadConfig struct {
+	Type     string `toml:"type"`     // 下载器类型："qbittorrent"、"aria2"、或留空禁用
+	URL      string `toml:"url"`      // 下载器地址，如 http://127.0.0.1:8080
+	Username string `toml:"username"` // qBittorrent 登录用户名
+	Password string `toml:"password"` // qBittorrent 登录密码
+	Token    string `toml:"token"`    // Aria2 RPC Secret Token
 }
 
 // TMDBConfig TMDB API 配置
@@ -177,6 +187,21 @@ func Load() (*Config, error) {
 	}
 	if apiKey := os.Getenv("JACKETT_API_KEY"); apiKey != "" {
 		cfg.Jackett.APIKey = apiKey
+	}
+	if dlType := os.Getenv("DOWNLOAD_TYPE"); dlType != "" {
+		cfg.Download.Type = dlType
+	}
+	if dlURL := os.Getenv("DOWNLOAD_URL"); dlURL != "" {
+		cfg.Download.URL = dlURL
+	}
+	if dlUser := os.Getenv("DOWNLOAD_USERNAME"); dlUser != "" {
+		cfg.Download.Username = dlUser
+	}
+	if dlPass := os.Getenv("DOWNLOAD_PASSWORD"); dlPass != "" {
+		cfg.Download.Password = dlPass
+	}
+	if dlToken := os.Getenv("DOWNLOAD_TOKEN"); dlToken != "" {
+		cfg.Download.Token = dlToken
 	}
 
 	return cfg, nil

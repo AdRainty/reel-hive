@@ -33,6 +33,9 @@ export default function MikanPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [copied, setCopied] = useState<string>('') // 当前复制的磁力链接 guid
+  const [sendingTo, setSendingTo] = useState<string>('') // 正在发送到下载器的 guid
+  const [sentTo, setSentTo] = useState<string>('') // 已发送成功的 guid
+  const [sendError, setSendError] = useState<string>('') // 发送错误消息
 
   const fetchRSS = async () => {
     setLoading(true)
@@ -55,6 +58,34 @@ export default function MikanPage() {
       setError('网络错误')
     } finally {
       setLoading(false)
+    }
+  }
+
+  // 发送到下载器
+  const sendToDownloader = async (guid: string, url: string) => {
+    setSendingTo(guid)
+    setSendError('')
+    try {
+      const token = localStorage.getItem('token')
+      const res = await fetch('/api/v1/download/send', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ url }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        throw new Error(data.error || '发送失败')
+      }
+      setSentTo(guid)
+      setTimeout(() => setSentTo(''), 3000)
+    } catch (err: any) {
+      setSendError(err.message || '网络错误')
+      setTimeout(() => setSendError(''), 4000)
+    } finally {
+      setSendingTo('')
     }
   }
 
@@ -103,6 +134,16 @@ export default function MikanPage() {
           </p>
           <p className="mt-1 text-text-secondary">
             在蜜柑计划网站登录后，从「我的订阅」页面可获取 RSS Token
+          </p>
+        </div>
+      )}
+
+      {/* 下载器未配置提示 */}
+      {sendError && sendError.includes('未配置') && (
+        <div className="mb-6 px-4 py-4 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-600 text-sm">
+          <p className="font-medium mb-1">下载器未配置</p>
+          <p>
+            请在 <a href="/admin/settings" className="underline">系统设置</a> 中配置下载器类型和地址
           </p>
         </div>
       )}
@@ -192,6 +233,28 @@ export default function MikanPage() {
                     {copied === item.guid ? '已复制' : '复制磁力'}
                   </button>
                 )}
+                {item.magnet_link && (
+                  <button
+                    onClick={() => sendToDownloader(item.guid, item.magnet_link)}
+                    disabled={sendingTo === item.guid}
+                    className="px-3 py-1.5 rounded-lg text-xs font-medium bg-teal-500 text-white hover:bg-teal-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-1"
+                  >
+                    {sendingTo === item.guid ? (
+                      <svg className="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <circle cx="12" cy="12" r="10" strokeDasharray="32" strokeDashoffset="8" />
+                      </svg>
+                    ) : sentTo === item.guid ? (
+                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <path d="M5 13l4 4L19 7" />
+                      </svg>
+                    ) : (
+                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                      </svg>
+                    )}
+                    {sendingTo === item.guid ? '发送中' : sentTo === item.guid ? '已发送' : '下载器'}
+                  </button>
+                )}
                 {item.torrent_url && (
                   <a
                     href={item.torrent_url}
@@ -208,6 +271,13 @@ export default function MikanPage() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* 发送到下载器错误提示（非配置类错误） */}
+      {sendError && !sendError.includes('未配置') && (
+        <div className="fixed bottom-6 right-6 z-50 px-4 py-3 rounded-xl bg-red-500/90 text-white text-sm shadow-lg max-w-sm">
+          {sendError}
         </div>
       )}
     </div>
