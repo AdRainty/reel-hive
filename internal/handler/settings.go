@@ -45,6 +45,9 @@ func (h *SettingsHandler) Update(c *gin.Context) {
 		"tmdb_api_key":    true,
 		"mikan_rss_token": true,
 		"mikan_proxy":     true,
+		"mikan_domain":    true,
+		"jackett_url":     true,
+		"jackett_api_key": true,
 	}
 
 	for key := range req {

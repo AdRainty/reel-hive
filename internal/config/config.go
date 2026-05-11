@@ -14,6 +14,7 @@ type Config struct {
 	Media    MediaConfig    `toml:"media"`
 	TMDB     TMDBConfig     `toml:"tmdb"`
 	Mikan    MikanConfig    `toml:"mikan"`
+	Jackett  JackettConfig  `toml:"jackett"`
 }
 
 // ServerConfig 服务器配置
@@ -49,8 +50,15 @@ type MediaPathsConfig struct {
 
 // MikanConfig 蜜柑计划 RSS 配置
 type MikanConfig struct {
+	Domain   string `toml:"domain"`    // 蜜柑计划域名，默认 mikanani.me，也支持如 mikanani.kas.pub
 	RSSToken string `toml:"rss_token"` // 个人订阅 RSS Token
 	Proxy    string `toml:"proxy"`     // HTTP 代理地址，如 http://127.0.0.1:7890
+}
+
+// JackettConfig Jackett 搜索配置
+type JackettConfig struct {
+	URL    string `toml:"url"`     // Jackett 服务地址，如 http://127.0.0.1:9117
+	APIKey string `toml:"api_key"` // Jackett API Key
 }
 
 // TMDBConfig TMDB API 配置
@@ -160,6 +168,15 @@ func Load() (*Config, error) {
 	}
 	if proxy := os.Getenv("MIKAN_PROXY"); proxy != "" {
 		cfg.Mikan.Proxy = proxy
+	}
+	if domain := os.Getenv("MIKAN_DOMAIN"); domain != "" {
+		cfg.Mikan.Domain = domain
+	}
+	if url := os.Getenv("JACKETT_URL"); url != "" {
+		cfg.Jackett.URL = url
+	}
+	if apiKey := os.Getenv("JACKETT_API_KEY"); apiKey != "" {
+		cfg.Jackett.APIKey = apiKey
 	}
 
 	return cfg, nil

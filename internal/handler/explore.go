@@ -13,13 +13,15 @@ import (
 type ExploreHandler struct {
 	exploreService *service.ExploreService
 	mikanService   *service.MikanService
+	jackettService *service.JackettService
 }
 
 // NewExploreHandler 创建探索 Handler
-func NewExploreHandler(exploreService *service.ExploreService, mikanService *service.MikanService) *ExploreHandler {
+func NewExploreHandler(exploreService *service.ExploreService, mikanService *service.MikanService, jackettService *service.JackettService) *ExploreHandler {
 	return &ExploreHandler{
 		exploreService: exploreService,
 		mikanService:   mikanService,
+		jackettService: jackettService,
 	}
 }
 
@@ -263,4 +265,21 @@ func (h *ExploreHandler) TmdbSearchMovie(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"items": results, "query": q, "total": len(results)})
+}
+
+// JackettSearch 通过 Jackett 搜索全网磁力资源
+func (h *ExploreHandler) JackettSearch(c *gin.Context) {
+	q := c.Query("q")
+	if q == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "请输入搜索关键词"})
+		return
+	}
+
+	result, err := h.jackettService.Search(q)
+	if err != nil {
+		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, result)
 }

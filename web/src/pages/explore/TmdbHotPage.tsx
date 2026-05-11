@@ -1,5 +1,6 @@
 import { useState, useEffect, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import JackettSearchDialog from '../../components/JackettSearchDialog'
 
 interface TmdbHotShow {
   tmdb_id: number
@@ -61,6 +62,10 @@ export default function TmdbHotPage() {
   const [genreID, setGenreID] = useState('')
   const [year, setYear] = useState('')
   const [language, setLanguage] = useState('')
+
+  // Jackett 搜索对话框状态
+  const [jackettOpen, setJackettOpen] = useState(false)
+  const [jackettQuery, setJackettQuery] = useState('')
 
   // 是否有筛选条件（搜索或筛选项）
   const hasFilters = searchQuery !== '' || genreID !== '' || year !== '' || language !== ''
@@ -311,6 +316,22 @@ export default function TmdbHotPage() {
                       ⭐ {item.vote_average.toFixed(1)}
                     </span>
                   )}
+                  {/* 磁力搜索按钮 */}
+                  <button
+                    onClick={(e) => {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      setJackettQuery(item.title)
+                      setJackettOpen(true)
+                    }}
+                    className="absolute bottom-2 left-2 px-1.5 py-0.5 rounded-md bg-primary-500/80 text-white text-xs flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-primary-600"
+                    title="搜索磁力链接"
+                  >
+                    <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                      <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
+                    </svg>
+                    磁力
+                  </button>
                 </div>
                 {/* 标题 */}
                 <h3 className="mt-2 text-sm font-medium text-text-primary truncate group-hover:text-primary-500 transition-colors">
@@ -349,6 +370,13 @@ export default function TmdbHotPage() {
           )}
         </>
       )}
+
+      {/* Jackett 磁力搜索对话框 */}
+      <JackettSearchDialog
+        open={jackettOpen}
+        query={jackettQuery}
+        onClose={() => setJackettOpen(false)}
+      />
     </div>
   )
 }

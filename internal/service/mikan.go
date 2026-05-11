@@ -1,8 +1,10 @@
 package service
 
 import (
+	"bytes"
 	"encoding/xml"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -40,9 +42,10 @@ type MikanRSSResponse struct {
 
 // MikanService 蜜柑计划 RSS 服务
 type MikanService struct {
-	rssToken   string // config.toml 兜底值
-	proxyURL   string // config.toml 兜底值
-	db         *gorm.DB
+	rssToken string // config.toml 兜底值
+	domain   string // config.toml 兜底值，默认 mikanani.me
+	proxyURL string // config.toml 兜底值
+	db       *gorm.DB
 	httpClient *http.Client
 }
 
@@ -54,8 +57,15 @@ func NewMikanService(cfg *config.Config, db *gorm.DB) *MikanService {
 		TLSHandshakeTimeout:   10 * time.Second,
 	}
 
+	// 默认域名
+	domain := cfg.Mikan.Domain
+	if domain == "" {
+		domain = "mikanani.me"
+	}
+
 	s := &MikanService{
 		rssToken: cfg.Mikan.RSSToken,
+		domain:   domain,
 		proxyURL: cfg.Mikan.Proxy,
 		db:       db,
 	}
@@ -88,6 +98,19 @@ func (s *MikanService) getRSSToken() string {
 		}
 	}
 	return s.rssToken
+}
+
+// getMikanDomain 获取蜜柑计划域名（优先从 settings 表读取，回退到 config）
+func (s *MikanService) getMikanDomain() string {
+	if s.db != nil {
+		var setting struct {
+			Value string `gorm:"column:value"`
+		}
+		if err := s.db.Table("settings").Where("key = ?", "mikan_domain").Select("value").Scan(&setting).Error; err == nil && setting.Value != "" {
+			return setting.Value
+		}
+	}
+	return s.domain // 回退到 config.toml 或默认值
 }
 
 // getProxy 获取蜜柑代理地址（优先从 settings 表读取，回退到 config）
@@ -222,7 +245,9 @@ func (s *MikanService) FetchRSS() (*MikanRSSResponse, error) {
 		return nil, fmt.Errorf("mikan rss token not configured")
 	}
 
-	rssURL := fmt.Sprintf("https://mikanani.me/RSS/MyBangumi?token=%s", token)
+	// 使用可配置的域名，支持 mikanani.me 及镜像站如 mikanani.kas.pub
+	domain := s.getMikanDomain()
+	rssURL := fmt.Sprintf("https://%s/RSS/MyBangumi?token=%s", domain, token)
 
 	resp, err := s.doRequestWithRetry(rssURL)
 	if err != nil {
@@ -248,7 +273,13 @@ func (s *MikanService) FetchRSS() (*MikanRSSResponse, error) {
 		return nil, fmt.Errorf("蜜柑服务器返回状态 %d", resp.StatusCode)
 	}
 
-	// 解析 RSS XML
+	// 读取完整响应体（需要两次解析以支持动态命名空间）
+	bodyBytes, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("读取蜜柑 RSS 响应失败: %w", err)
+	}
+
+	// 解析基础 RSS XML（不含命名空间字段）
 	var rss struct {
 		Channel struct {
 			Title       string `xml:"title"`
@@ -264,30 +295,89 @@ func (s *MikanService) FetchRSS() (*MikanRSSResponse, error) {
 					Type   string `xml:"type,attr"`
 					Length string `xml:"length,attr"`
 				} `xml:"enclosure"`
-				Torrent struct {
-					Link          string `xml:"link"`
-					ContentLength string `xml:"contentLength"`
-					PubDate       string `xml:"pubDate"`
-				} `xml:"https://mikanani.me/0.1/ torrent"`
 			} `xml:"item"`
 		} `xml:"channel"`
 	}
 
-	if err := xml.NewDecoder(resp.Body).Decode(&rss); err != nil {
+	if err := xml.NewDecoder(bytes.NewReader(bodyBytes)).Decode(&rss); err != nil {
 		return nil, fmt.Errorf("解析蜜柑 RSS 数据失败: %w", err)
 	}
 
-	// 转换为结构化数据
+	// 构建蜜柑命名空间 URL（随域名变化）：https://<domain>/0.1/
+	mikanNS := fmt.Sprintf("https://%s/0.1/", domain)
+
+	// torrent 命名空间下的数据结构
+	type torrentData struct {
+		Link          string
+		ContentLength string
+		PubDate       string
+	}
+
+	// 第二遍解析：用 token 遍历提取 torrent 命名空间下的数据
+	// 因为 Go 的 struct tag 不支持动态命名空间，所以使用手动 token 解析
+	decoder2 := xml.NewDecoder(bytes.NewReader(bodyBytes))
+	var torrentItems []torrentData
+	inItem, inTorrent := false, false
+	var currentTorrent torrentData
+	var currentElement string
+
+	for {
+		tok, err := decoder2.Token()
+		if err != nil {
+			break
+		}
+		switch t := tok.(type) {
+		case xml.StartElement:
+			if t.Name.Local == "item" {
+				inItem = true
+			}
+			if inItem && t.Name.Space == mikanNS && t.Name.Local == "torrent" {
+				inTorrent = true
+				currentTorrent = torrentData{}
+			}
+			if inTorrent {
+				currentElement = t.Name.Local
+			}
+		case xml.CharData:
+			if inTorrent && currentElement != "" {
+				val := string(bytes.TrimSpace(t))
+				switch currentElement {
+				case "link":
+					currentTorrent.Link = val
+				case "contentLength":
+					currentTorrent.ContentLength = val
+				case "pubDate":
+					currentTorrent.PubDate = val
+				}
+				currentElement = ""
+			}
+		case xml.EndElement:
+			if t.Name.Local == "torrent" && inTorrent {
+				inTorrent = false
+				torrentItems = append(torrentItems, currentTorrent)
+			}
+			if t.Name.Local == "item" {
+				inItem = false
+			}
+		}
+	}
+
+	// 转换为结构化数据，合并 torrent 数据
 	items := make([]MikanItem, 0, len(rss.Channel.Items))
-	for _, raw := range rss.Channel.Items {
+	for i, raw := range rss.Channel.Items {
 		animeName, episode, subgroup, resolution := parseAnimeTitle(raw.Title)
 		fileSize := parseFileSize(raw.Description)
 		fileSizeBytes := parseFileSizeBytes(raw.Description, raw.Enclosure.Length)
 
 		var pubTimestamp int64
 		pubDate := raw.PubDate
-		if pubDate == "" {
-			pubDate = raw.Torrent.PubDate
+		magnetLink := ""
+		// 合并对应索引的 torrent 数据
+		if i < len(torrentItems) {
+			if pubDate == "" {
+				pubDate = torrentItems[i].PubDate
+			}
+			magnetLink = torrentItems[i].Link
 		}
 		if t, err := time.Parse(time.RFC1123Z, pubDate); err == nil {
 			pubTimestamp = t.Unix()
@@ -295,7 +385,6 @@ func (s *MikanService) FetchRSS() (*MikanRSSResponse, error) {
 			pubTimestamp = t.Unix()
 		}
 
-		magnetLink := raw.Torrent.Link
 		torrentURL := raw.Enclosure.URL
 
 		items = append(items, MikanItem{

@@ -276,17 +276,6 @@ export default function CollectionDetailPage() {
     }
   }
 
-  // 获取合集媒体类型对应的路由前缀
-  const getTypeRoute = (): string => {
-    if (!collection) return '/'
-    switch (collection.type) {
-      case 'movie_collection': return '/movies'
-      case 'series': return '/shows'
-      case 'music_collection': return '/music'
-      case 'photo_collection': return '/photos'
-      default: return '/'
-    }
-  }
 
   if (loading) {
     return (

@@ -35,6 +35,7 @@ func main() {
 	// 初始化服务
 	exploreService := service.NewExploreService(cfg, database.DB)
 	mikanService := service.NewMikanService(cfg, database.DB)
+	jackettService := service.NewJackettService(cfg, database.DB)
 	authService := service.NewAuthService(database.DB, cfg)
 	authHandler := handler.NewAuthHandler(authService)
 	mediaService := service.NewMediaService(database.DB)
@@ -47,7 +48,7 @@ func main() {
 	userHandler := handler.NewUserHandler(userService)
 	libraryService := service.NewLibraryService(database.DB)
 	libraryHandler := handler.NewLibraryHandler(libraryService)
-	exploreHandler := handler.NewExploreHandler(exploreService, mikanService)
+	exploreHandler := handler.NewExploreHandler(exploreService, mikanService, jackettService)
 	settingsService := service.NewSettingsService(database.DB)
 	settingsHandler := handler.NewSettingsHandler(settingsService)
 	collectionHandler := handler.NewCollectionHandler(collectionService, mediaService, exploreService)
@@ -95,6 +96,8 @@ func main() {
 		// TMDB 多结果搜索（用于手动修正时选取匹配项）
 		protected.GET("/explore/tmdb-search-tv", exploreHandler.TmdbSearchTV)
 		protected.GET("/explore/tmdb-search-movie", exploreHandler.TmdbSearchMovie)
+		// Jackett 全网磁力搜索
+		protected.GET("/explore/jackett-search", exploreHandler.JackettSearch)
 
 		// 用户资料管理（当前登录用户）
 		protected.GET("/user/profile", userHandler.GetProfile)

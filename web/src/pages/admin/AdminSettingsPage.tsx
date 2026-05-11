@@ -19,9 +19,16 @@ const settingFields: SettingField[] = [
   {
     key: 'mikan_rss_token',
     label: '蜜柑 RSS Token',
-    description: '用于订阅蜜柑计划的番剧 RSS。登录 mikanani.me 后从「我的订阅」获取。',
+    description: '用于订阅蜜柑计划的番剧 RSS。登录蜜柑计划网站后从「我的订阅」获取。',
     type: 'password',
     placeholder: '输入蜜柑计划 RSS Token',
+  },
+  {
+    key: 'mikan_domain',
+    label: '蜜柑计划域名',
+    description: '蜜柑计划的访问域名，默认 mikanani.me。如遇不可用可更换为镜像站（如 mikanani.kas.pub），无需 http:// 前缀。',
+    type: 'text',
+    placeholder: 'mikanani.me',
   },
   {
     key: 'mikan_proxy',
@@ -29,6 +36,20 @@ const settingFields: SettingField[] = [
     description: '可选。如果直连蜜柑服务器超时，可配置 HTTP 代理（如 http://127.0.0.1:7890）。',
     type: 'url',
     placeholder: 'http://127.0.0.1:7890',
+  },
+  {
+    key: 'jackett_url',
+    label: 'Jackett 服务地址',
+    description: 'Jackett 服务的访问地址，用于 TMDB 页面的全网磁力搜索（如 http://127.0.0.1:9117）。',
+    type: 'url',
+    placeholder: 'http://127.0.0.1:9117',
+  },
+  {
+    key: 'jackett_api_key',
+    label: 'Jackett API Key',
+    description: 'Jackett 的 API Key，在 Jackett Web UI 右上角可查看。',
+    type: 'password',
+    placeholder: '输入 Jackett API Key',
   },
 ]
 
