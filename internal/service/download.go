@@ -291,7 +291,13 @@ func (s *DownloadService) resolveHTTPRedirect(rawURL string) string {
 
 	resp, err := client.Head(rawURL)
 	if err != nil {
-		// HEAD 失败时尝试 GET
+		resp, err = client.Get(rawURL)
+		if err != nil {
+			return rawURL
+		}
+	} else if resp.StatusCode < 200 || resp.StatusCode >= 400 {
+		// HEAD 不被支持时（如 405 Method Not Allowed）回退到 GET
+		resp.Body.Close()
 		resp, err = client.Get(rawURL)
 		if err != nil {
 			return rawURL
