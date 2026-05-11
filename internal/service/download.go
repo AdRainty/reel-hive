@@ -115,6 +115,10 @@ func (s *DownloadService) SendURL(magnetOrURL string) error {
 		return fmt.Errorf("下载器地址未配置，请在系统设置中填写下载器访问地址")
 	}
 
+	// 将蜜柑计划的剧集页面链接（如 .../Home/Episode/<hash>）转为标准磁力链接
+	// 否则 qBittorrent / Aria2 无法识别
+	magnetOrURL = normalizeMagnetURL(magnetOrURL)
+
 	switch strings.ToLower(dlType) {
 	case "qbittorrent":
 		return s.sendToQbittorrent(baseURL, magnetOrURL)
@@ -267,4 +271,34 @@ func (s *DownloadService) sendToAria2(baseURL, magnetOrURL string) error {
 	}
 
 	return nil
+}
+
+// normalizeMagnetURL 将蜜柑计划剧集页面链接转为标准磁力链接
+// 蜜柑的链接格式为 https://<domain>/Home/Episode/<40位hex hash>
+// 需要提取 hash 后构造 magnet:?xt=urn:btih:<hash>
+// 如果已经是标准 magnet 链接则原样返回
+func normalizeMagnetURL(rawURL string) string {
+	// 已经是标准 magnet 链接，不需要转换
+	if strings.HasPrefix(rawURL, "magnet:") {
+		return rawURL
+	}
+
+	// 匹配蜜柑计划剧集页面链接: /Home/Episode/<hash>
+	if idx := strings.Index(rawURL, "/Home/Episode/"); idx != -1 {
+		hash := rawURL[idx+len("/Home/Episode/"):]
+		// 去除可能的尾部斜杠或查询参数
+		if slash := strings.IndexByte(hash, '/'); slash != -1 {
+			hash = hash[:slash]
+		}
+		if q := strings.IndexByte(hash, '?'); q != -1 {
+			hash = hash[:q]
+		}
+		// 40 位十六进制字符串为有效 BT info hash
+		if len(hash) == 40 {
+			return "magnet:?xt=urn:btih:" + hash
+		}
+	}
+
+	// 其他 URL（如直接种子链接）原样返回
+	return rawURL
 }

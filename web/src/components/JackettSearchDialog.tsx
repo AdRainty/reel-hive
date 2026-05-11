@@ -25,6 +25,23 @@ interface Props {
   onClose: () => void
 }
 
+// 将蜜柑计划剧集页面链接转为标准磁力链接
+function normalizeMagnet(rawURL: string): string {
+  if (rawURL.startsWith('magnet:')) return rawURL
+  const idx = rawURL.indexOf('/Home/Episode/')
+  if (idx !== -1) {
+    let hash = rawURL.slice(idx + '/Home/Episode/'.length)
+    const slash = hash.indexOf('/')
+    if (slash !== -1) hash = hash.slice(0, slash)
+    const q = hash.indexOf('?')
+    if (q !== -1) hash = hash.slice(0, q)
+    if (hash.length === 40) {
+      return 'magnet:?xt=urn:btih:' + hash
+    }
+  }
+  return rawURL
+}
+
 export default function JackettSearchDialog({ open, query, onClose }: Props) {
   const [results, setResults] = useState<JackettResult[]>([])
   const [loading, setLoading] = useState(false)
@@ -46,7 +63,7 @@ export default function JackettSearchDialog({ open, query, onClose }: Props) {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ url }),
+        body: JSON.stringify({ url: normalizeMagnet(url) }),
       })
       const data = await res.json()
       if (!res.ok) {
@@ -94,7 +111,7 @@ export default function JackettSearchDialog({ open, query, onClose }: Props) {
 
   const copyMagnet = async (link: string, title: string) => {
     try {
-      await navigator.clipboard.writeText(link)
+      await navigator.clipboard.writeText(normalizeMagnet(link))
       setCopied(title)
       setTimeout(() => setCopied(''), 2000)
     } catch {

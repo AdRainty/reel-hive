@@ -28,6 +28,26 @@ function formatTime(ts: number): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
+// 将蜜柑计划剧集页面链接转为标准磁力链接
+// 蜜柑链接格式: https://<domain>/Home/Episode/<40位hex hash>
+// 转换为: magnet:?xt=urn:btih:<hash>
+function normalizeMagnet(rawURL: string): string {
+  if (rawURL.startsWith('magnet:')) return rawURL
+  const idx = rawURL.indexOf('/Home/Episode/')
+  if (idx !== -1) {
+    let hash = rawURL.slice(idx + '/Home/Episode/'.length)
+    // 去尾部斜杠和查询参数
+    const slash = hash.indexOf('/')
+    if (slash !== -1) hash = hash.slice(0, slash)
+    const q = hash.indexOf('?')
+    if (q !== -1) hash = hash.slice(0, q)
+    if (hash.length === 40) {
+      return 'magnet:?xt=urn:btih:' + hash
+    }
+  }
+  return rawURL
+}
+
 export default function MikanPage() {
   const [items, setItems] = useState<MikanItem[]>([])
   const [loading, setLoading] = useState(true)
@@ -73,7 +93,7 @@ export default function MikanPage() {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ url }),
+        body: JSON.stringify({ url: normalizeMagnet(url) }),
       })
       const data = await res.json()
       if (!res.ok) {
@@ -96,7 +116,7 @@ export default function MikanPage() {
   // 复制磁力链接
   const copyMagnet = async (guid: string, link: string) => {
     try {
-      await navigator.clipboard.writeText(link)
+      await navigator.clipboard.writeText(normalizeMagnet(link))
       setCopied(guid)
       setTimeout(() => setCopied(''), 2000)
     } catch {
