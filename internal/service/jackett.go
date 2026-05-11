@@ -152,6 +152,9 @@ func (s *JackettService) parseResponse(query string, body io.Reader) (*JackettSe
 			torrentURL = r.Link
 		}
 
+		// 去掉 file 参数，避免中文文件名导致浏览器卡死
+		torrentURL = stripFileParam(torrentURL)
+
 		jr := JackettResult{
 			Title:       r.Title,
 			MagnetLink:  magnetLink,
@@ -172,6 +175,18 @@ func (s *JackettService) parseResponse(query string, body io.Reader) (*JackettSe
 		Total:   raw.TotalResults,
 		Results: results,
 	}, nil
+}
+
+// stripFileParam 去掉 URL 中的 file 查询参数
+func stripFileParam(rawURL string) string {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return rawURL
+	}
+	q := u.Query()
+	q.Del("file")
+	u.RawQuery = q.Encode()
+	return u.String()
 }
 
 func formatSize(bytes int64) string {

@@ -262,17 +262,39 @@ export default function JackettSearchDialog({ open, query, onClose }: Props) {
                       </button>
                     )}
                     {item.torrent_url && (
-                      <a
-                        href={item.torrent_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="px-3 py-1.5 rounded-lg text-xs font-medium bg-bg-hover text-text-secondary hover:text-text-primary border border-border-color hover:bg-border-color transition-colors flex items-center gap-1"
-                      >
-                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                          <path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 11l5 5 5-5M12 4v12" />
-                        </svg>
-                        种子
-                      </a>
+                      <>
+                        <a
+                          href={item.torrent_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-3 py-1.5 rounded-lg text-xs font-medium bg-bg-hover text-text-secondary hover:text-text-primary border border-border-color hover:bg-border-color transition-colors flex items-center gap-1"
+                        >
+                          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                            <path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 11l5 5 5-5M12 4v12" />
+                          </svg>
+                          种子
+                        </a>
+                        <button
+                          onClick={() => sendToDownloader(item.title, item.torrent_url)}
+                          disabled={sendingTo === item.title}
+                          className="px-3 py-1.5 rounded-lg text-xs font-medium bg-teal-500 text-white hover:bg-teal-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-1"
+                        >
+                          {sendingTo === item.title ? (
+                            <svg className="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                              <circle cx="12" cy="12" r="10" strokeDasharray="32" strokeDashoffset="8" />
+                            </svg>
+                          ) : sentTo === item.title ? (
+                            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                              <path d="M5 13l4 4L19 7" />
+                            </svg>
+                          ) : (
+                            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                              <path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                            </svg>
+                          )}
+                          {sendingTo === item.title ? '发送中' : sentTo === item.title ? '已发送' : '下载器'}
+                        </button>
+                      </>
                     )}
                   </div>
                   {/* 发送到下载器错误提示（非配置类） */}
