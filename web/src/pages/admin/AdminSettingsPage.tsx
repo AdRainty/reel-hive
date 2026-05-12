@@ -86,6 +86,20 @@ const settingFields: SettingField[] = [
     type: 'password',
     placeholder: '输入 Aria2 RPC Token',
   },
+  {
+    key: 'download_save_path',
+    label: '下载保存路径',
+    description: '下载文件的保存目录路径，如 /data/downloads/movies。留空则使用下载器默认路径。',
+    type: 'text',
+    placeholder: '/data/downloads/movies',
+  },
+  {
+    key: 'download_rename_format',
+    label: '重命名格式',
+    description: '下载文件的重命名模板，支持 {title} 占位符。例如 S{title}.mkv。留空则使用原始种子名称。',
+    type: 'text',
+    placeholder: '{title}',
+  },
 ]
 
 export default function AdminSettingsPage() {

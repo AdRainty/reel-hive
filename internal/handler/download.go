@@ -21,7 +21,8 @@ func NewDownloadHandler(downloadService *service.DownloadService) *DownloadHandl
 // SendDownload 将磁力链接或种子 URL 发送到下载器
 func (h *DownloadHandler) SendDownload(c *gin.Context) {
 	var req struct {
-		URL string `json:"url" binding:"required"`
+		URL   string `json:"url" binding:"required"`
+		Title string `json:"title"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "参数格式错误"})
@@ -36,7 +37,7 @@ func (h *DownloadHandler) SendDownload(c *gin.Context) {
 		return
 	}
 
-	if err := h.downloadService.SendURL(req.URL); err != nil {
+	if err := h.downloadService.SendURL(req.URL, req.Title); err != nil {
 		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
 		return
 	}

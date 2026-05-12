@@ -64,11 +64,13 @@ type JackettConfig struct {
 
 // DownloadConfig 下载器配置（qBittorrent / Aria2）
 type DownloadConfig struct {
-	Type     string `toml:"type"`     // 下载器类型："qbittorrent"、"aria2"、或留空禁用
-	URL      string `toml:"url"`      // 下载器地址，如 http://127.0.0.1:8080
-	Username string `toml:"username"` // qBittorrent 登录用户名
-	Password string `toml:"password"` // qBittorrent 登录密码
-	Token    string `toml:"token"`    // Aria2 RPC Secret Token
+	Type         string `toml:"type"`          // 下载器类型："qbittorrent"、"aria2"、或留空禁用
+	URL          string `toml:"url"`           // 下载器地址，如 http://127.0.0.1:8080
+	Username     string `toml:"username"`      // qBittorrent 登录用户名
+	Password     string `toml:"password"`      // qBittorrent 登录密码
+	Token        string `toml:"token"`         // Aria2 RPC Secret Token
+	SavePath     string `toml:"save_path"`     // 下载保存路径
+	RenameFormat string `toml:"rename_format"` // 重命名格式模板，如 {title}
 }
 
 // TMDBConfig TMDB API 配置
@@ -202,6 +204,12 @@ func Load() (*Config, error) {
 	}
 	if dlToken := os.Getenv("DOWNLOAD_TOKEN"); dlToken != "" {
 		cfg.Download.Token = dlToken
+	}
+	if dlSavePath := os.Getenv("DOWNLOAD_SAVE_PATH"); dlSavePath != "" {
+		cfg.Download.SavePath = dlSavePath
+	}
+	if dlRenameFormat := os.Getenv("DOWNLOAD_RENAME_FORMAT"); dlRenameFormat != "" {
+		cfg.Download.RenameFormat = dlRenameFormat
 	}
 
 	return cfg, nil

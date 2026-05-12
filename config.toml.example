@@ -32,3 +32,21 @@ api_key = ""
 [mikan]
 rss_token = ""
 # proxy = "http://127.0.0.1:7890"
+
+# Jackett 种子搜索代理配置（用于磁力搜索）
+# Jackett 是一个集成多个种子站点的搜索代理
+# 安装并运行 Jackett 后即可使用
+[jackett]
+url = ""
+api_key = ""
+
+# 下载器配置（qBittorrent / Aria2）
+# type: "qbittorrent" 或 "aria2"，留空禁用下载器功能
+[download]
+type = ""
+url = ""
+username = ""
+password = ""
+token = ""
+save_path = ""
+rename_format = ""

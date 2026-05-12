@@ -17,24 +17,28 @@ import (
 
 // DownloadService 下载器服务（qBittorrent / Aria2）
 type DownloadService struct {
-	dlType     string // config.toml 兜底值
-	dlURL      string // config.toml 兜底值
-	dlUsername string // config.toml 兜底值
-	dlPassword string // config.toml 兜底值
-	dlToken    string // config.toml 兜底值
-	db         *gorm.DB
+	dlType         string // config.toml 兜底值
+	dlURL          string // config.toml 兜底值
+	dlUsername     string // config.toml 兜底值
+	dlPassword     string // config.toml 兜底值
+	dlToken        string // config.toml 兜底值
+	dlSavePath     string // config.toml 兜底值
+	dlRenameFormat string // config.toml 兜底值
+	db             *gorm.DB
 }
 
 // NewDownloadService 创建下载器服务
 // 优先使用 settings 表中的配置，不存在则回退到 config.toml
 func NewDownloadService(cfg *config.Config, db *gorm.DB) *DownloadService {
 	return &DownloadService{
-		dlType:     cfg.Download.Type,
-		dlURL:      cfg.Download.URL,
-		dlUsername: cfg.Download.Username,
-		dlPassword: cfg.Download.Password,
-		dlToken:    cfg.Download.Token,
-		db:         db,
+		dlType:         cfg.Download.Type,
+		dlURL:          cfg.Download.URL,
+		dlUsername:     cfg.Download.Username,
+		dlPassword:     cfg.Download.Password,
+		dlToken:        cfg.Download.Token,
+		dlSavePath:     cfg.Download.SavePath,
+		dlRenameFormat: cfg.Download.RenameFormat,
+		db:             db,
 	}
 }
 
@@ -103,8 +107,35 @@ func (s *DownloadService) getDownloadToken() string {
 	return s.dlToken
 }
 
+// getDownloadSavePath 获取下载保存路径
+func (s *DownloadService) getDownloadSavePath() string {
+	if s.db != nil {
+		var setting struct {
+			Value string `gorm:"column:value"`
+		}
+		if err := s.db.Table("settings").Where("key = ?", "download_save_path").Select("value").Scan(&setting).Error; err == nil && setting.Value != "" {
+			return setting.Value
+		}
+	}
+	return s.dlSavePath
+}
+
+// getDownloadRenameFormat 获取重命名格式模板
+func (s *DownloadService) getDownloadRenameFormat() string {
+	if s.db != nil {
+		var setting struct {
+			Value string `gorm:"column:value"`
+		}
+		if err := s.db.Table("settings").Where("key = ?", "download_rename_format").Select("value").Scan(&setting).Error; err == nil && setting.Value != "" {
+			return setting.Value
+		}
+	}
+	return s.dlRenameFormat
+}
+
 // SendURL 将磁力链接或种子 URL 发送到下载器
-func (s *DownloadService) SendURL(magnetOrURL string) error {
+// title 为可选参数，用于重命名格式模板中的 {title} 替换
+func (s *DownloadService) SendURL(magnetOrURL string, title string) error {
 	dlType := s.getDownloadType()
 	if dlType == "" {
 		return fmt.Errorf("下载器未配置，请在系统设置中选择下载器类型（qbittorrent 或 aria2）")
@@ -115,6 +146,15 @@ func (s *DownloadService) SendURL(magnetOrURL string) error {
 		return fmt.Errorf("下载器地址未配置，请在系统设置中填写下载器访问地址")
 	}
 
+	savePath := s.getDownloadSavePath()
+	renameFormat := s.getDownloadRenameFormat()
+
+	// 应用重命名格式模板
+	renamed := title
+	if renameFormat != "" && title != "" {
+		renamed = strings.ReplaceAll(renameFormat, "{title}", title)
+	}
+
 	magnetOrURL = normalizeMagnetURL(magnetOrURL)
 
 	// HTTP 链接可能 302 重定向到磁力链接（如 Jackett 的 /dl/magnetz/ 接口）
@@ -123,16 +163,16 @@ func (s *DownloadService) SendURL(magnetOrURL string) error {
 
 	switch strings.ToLower(dlType) {
 	case "qbittorrent":
-		return s.sendToQbittorrent(baseURL, magnetOrURL)
+		return s.sendToQbittorrent(baseURL, magnetOrURL, savePath, renamed)
 	case "aria2":
-		return s.sendToAria2(baseURL, magnetOrURL)
+		return s.sendToAria2(baseURL, magnetOrURL, savePath, renamed)
 	default:
 		return fmt.Errorf("不支持的下载器类型: %s，支持的类型为 qbittorrent 或 aria2", dlType)
 	}
 }
 
 // sendToQbittorrent 通过 qBittorrent Web API 添加下载任务
-func (s *DownloadService) sendToQbittorrent(baseURL, magnetOrURL string) error {
+func (s *DownloadService) sendToQbittorrent(baseURL, magnetOrURL, savePath, renamed string) error {
 	// 使用 Cookie Jar 自动管理 SID 会话
 	jar, err := cookiejar.New(nil)
 	if err != nil {
@@ -177,6 +217,12 @@ func (s *DownloadService) sendToQbittorrent(baseURL, magnetOrURL string) error {
 	addURL := baseURL + "/api/v2/torrents/add"
 	form = url.Values{}
 	form.Set("urls", magnetOrURL)
+	if savePath != "" {
+		form.Set("savepath", savePath)
+	}
+	if renamed != "" {
+		form.Set("rename", renamed)
+	}
 
 	resp, err = client.PostForm(addURL, form)
 	if err != nil {
@@ -196,7 +242,7 @@ func (s *DownloadService) sendToQbittorrent(baseURL, magnetOrURL string) error {
 }
 
 // sendToAria2 通过 Aria2 JSON-RPC 添加下载任务
-func (s *DownloadService) sendToAria2(baseURL, magnetOrURL string) error {
+func (s *DownloadService) sendToAria2(baseURL, magnetOrURL, savePath, renamed string) error {
 	client := &http.Client{
 		Timeout: 30 * time.Second,
 	}
@@ -217,11 +263,27 @@ func (s *DownloadService) sendToAria2(baseURL, magnetOrURL string) error {
 		Params  []any    `json:"params"`
 	}
 
+	// 构建选项
+	options := map[string]string{}
+	if savePath != "" {
+		options["dir"] = savePath
+	}
+	if renamed != "" {
+		options["out"] = renamed
+	}
+
+	var params []any
+	if len(options) > 0 {
+		params = []any{tokenParam, []string{magnetOrURL}, options}
+	} else {
+		params = []any{tokenParam, []string{magnetOrURL}}
+	}
+
 	reqBody := aria2Request{
 		JSONRPC: "2.0",
 		ID:      "1",
 		Method:  "aria2.addUri",
-		Params:  []any{tokenParam, []string{magnetOrURL}},
+		Params:  params,
 	}
 
 	bodyJSON, err := json.Marshal(reqBody)

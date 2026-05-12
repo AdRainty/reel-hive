@@ -63,7 +63,7 @@ export default function JackettSearchDialog({ open, query, onClose }: Props) {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ url: normalizeMagnet(url) }),
+        body: JSON.stringify({ url: normalizeMagnet(url), title: title }),
       })
       const data = await res.json()
       if (!res.ok) {
